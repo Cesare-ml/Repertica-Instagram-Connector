@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/cor
 import { AutomationsComponent } from './automations.component';
 import { CommentPngComponent } from './comment-png.component';
 import { ConnectionsComponent } from './connections.component';
+import { NewPostComponent } from './new-post.component';
 import { OverviewComponent } from './overview.component';
 import { ProfileComponent } from './profile.component';
 import { QueueComponent } from './queue.component';
@@ -15,7 +16,7 @@ import { UpdateService } from './update.service';
 @Component({
   selector: 'ri-root',
   standalone: true,
-  imports: [IconComponent, OverviewComponent, ScheduleComponent, ProfileComponent, QueueComponent, ResultsComponent, AutomationsComponent, CommentPngComponent, ConnectionsComponent, SettingsComponent],
+  imports: [IconComponent, NewPostComponent, OverviewComponent, ScheduleComponent, ProfileComponent, QueueComponent, ResultsComponent, AutomationsComponent, CommentPngComponent, ConnectionsComponent, SettingsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:dragover)': 'refuseFiles($event)', '(window:drop)': 'refuseFiles($event)' },
   template: `
@@ -27,6 +28,7 @@ import { UpdateService } from './update.service';
   <div class="shell">
     <nav class="side" aria-label="Sezioni">
       <div class="brand"><img src="assets/mark.png" alt="" /><div><strong>Repertica</strong><span>Instagram</span></div></div>
+      <button class="new-btn" [class.on]="store.view() === 'new-post'" (click)="store.view.set('new-post')"><ri-icon name="plus" /> Nuovo post</button>
       <button class="nav" [class.on]="store.view() === 'overview'" (click)="store.view.set('overview')"><ri-icon name="overview" /> Panoramica</button>
       <button class="nav" [class.on]="store.view() === 'schedule'" (click)="store.view.set('schedule')"><ri-icon name="calendar" /> Programma
         @if (store.counts()['to_approve']) { <span class="badge warn" title="Da approvare">{{ store.counts()['to_approve'] }}</span> }</button>
@@ -64,6 +66,7 @@ import { UpdateService } from './update.service';
     </nav>
     <main class="main">
       @switch (store.view()) {
+        @case ('new-post') { <ri-new-post /> }
         @case ('overview') { <ri-overview /> }
         @case ('schedule') { <ri-schedule /> }
         @case ('profile') { <ri-profile /> }

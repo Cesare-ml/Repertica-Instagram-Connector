@@ -56,7 +56,7 @@ class CalendarEntry:
 
 
 def find_slides(folder: Path) -> list[Path]:
-    """01.png, 02.png ... without gaps or duplicates; 2 to 20 files."""
+    """01.png, 02.png ... without gaps or duplicates; 1 to 20 files."""
     found: dict[int, Path] = {}
     for path in sorted(Path(folder).iterdir()):
         match = SLIDE_FILE.fullmatch(path.name)
@@ -66,8 +66,8 @@ def find_slides(folder: Path) -> list[Path]:
         if number in found:
             raise ValueError(f'Slide {number:02d} presente due volte ({found[number].name} e {path.name})')
         found[number] = path
-    if not 2 <= len(found) <= 20:
-        raise ValueError(f'Servono da 2 a 20 slide numerate 01, 02, ... (trovate {len(found)})')
+    if not 1 <= len(found) <= 20:
+        raise ValueError(f'Servono da 1 a 20 slide numerate 01, 02, ... (trovate {len(found)})')
     expected = list(range(1, len(found) + 1))
     if sorted(found) != expected:
         raise ValueError('La numerazione delle slide ha dei buchi: ' + ', '.join(f'{n:02d}' for n in sorted(found)))

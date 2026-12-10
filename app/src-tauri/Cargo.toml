@@ -1,6 +1,6 @@
 [package]
 name = "repertica-instagram-app"
-version = "0.14.0"
+version = "0.15.0"
 description = "Windows app to review, edit and schedule the Instagram posts of Repertica"
 authors = ["Repertica contributors"]
 edition = "2021"

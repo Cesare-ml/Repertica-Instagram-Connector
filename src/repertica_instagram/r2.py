@@ -13,6 +13,7 @@ from urllib.error import HTTPError,URLError
 from PIL import Image
 
 from . import __version__
+from .media import MAX_VIDEO_BYTES
 from .settings import Settings
 from .validate import validate_public_https_url
 
@@ -34,12 +35,12 @@ def hmac_sha(key: bytes, data: str) -> bytes:
 
 
 def sign_v4(method: str, canonical_path: str, body: bytes, date: datetime,
-            host: str, access_key: str, secret: str):
+            host: str, access_key: str, secret: str, content_type: str = 'image/jpeg', body_hash: str | None = None):
     """Returns Authorization and required signed headers for a path-style R2 request."""
     stamp=date.strftime('%Y%m%dT%H%M%SZ')
     short=date.strftime('%Y%m%d')
-    body_hash=sha256(body).hexdigest()
-    headers={'content-type':'image/jpeg', 'host':host,
+    body_hash=body_hash or sha256(body).hexdigest()
+    headers={'content-type':content_type, 'host':host,
              'x-amz-content-sha256':body_hash,'x-amz-date':stamp}
     signed=';'.join(sorted(headers))
     canonical_headers=''.join(f'{k}:{headers[k]}\n' for k in sorted(headers))
@@ -64,8 +65,9 @@ class R2Uploader:
         self.settings=settings
         self.opener=opener or urlopen
 
-    def _send(self, method:str, key:str, data:bytes):
-        """Signed request on one object key; returns the escaped key."""
+    def _send(self, method:str, key:str, data, content_type:str='image/jpeg', body_hash:str|None=None, length:int|None=None):
+        """Signed request on one object key; returns the escaped key. ``data``: bytes, or an open file with its
+        ``length`` and ``body_hash``."""
         if not key or '..' in key or key.startswith('/'):
             raise ValueError('Chiave R2 non valida')
         esc_key='/'.join(quote(part,safe='') for part in key.split('/'))
@@ -73,12 +75,14 @@ class R2Uploader:
         path_part=f'/{bucket}/{esc_key}'
         host=f'{self.settings.r2_account_id}.r2.cloudflarestorage.com'
         url=f'https://{host}{path_part}'
-        headers=sign_v4(method,path_part,data,datetime.now(timezone.utc),host,
-                        self.settings.r2_access_key_id,self.settings.r2_secret_key)
+        headers=sign_v4(method,path_part,data if body_hash is None else b'',datetime.now(timezone.utc),host,
+                        self.settings.r2_access_key_id,self.settings.r2_secret_key,content_type,body_hash)
+        if length is not None:
+            headers['content-length']=str(length)
         req=Request(url,data=data or None,headers=headers,method=method)
         verb='upload' if method=='PUT' else 'delete'
         try:
-            with self.opener(req,timeout=60) as resp:
+            with self.opener(req,timeout=60 if length is None else 600) as resp:
                 if resp.status not in (200,201,204):
                     raise R2Error(f'R2 {verb} HTTP {resp.status}',stage='storage',code=resp.status)
         except HTTPError as exc:
@@ -95,6 +99,24 @@ class R2Uploader:
         if len(data)>30_000_000:
             raise ValueError('JPEG troppo grande (>30MB)')
         esc_key=self._send('PUT',key,data)
+        return self.settings.r2_public_base_url+'/'+esc_key
+
+    def upload_video(self, path:Path, key:str) -> str:
+        """A reel's video, sent from the disk without loading it all in memory."""
+        size=path.stat().st_size
+        if size>MAX_VIDEO_BYTES:
+            raise ValueError('Video troppo grande (oltre 300 MB)')
+        digest=sha256()
+        with path.open('rb') as file:
+            head=file.read(12)
+            if head[4:8] not in (b'ftyp',b'moov',b'mdat',b'wide',b'free',b'skip'):
+                raise ValueError('Il file non è un video MP4/MOV')
+            file.seek(0)
+            for block in iter(lambda: file.read(1<<20), b''):
+                digest.update(block)
+        content_type='video/quicktime' if path.suffix.lower()=='.mov' else 'video/mp4'
+        with path.open('rb') as body:
+            esc_key=self._send('PUT',key,body,content_type,digest.hexdigest(),size)
         return self.settings.r2_public_base_url+'/'+esc_key
 
     def delete(self, key:str) -> None:

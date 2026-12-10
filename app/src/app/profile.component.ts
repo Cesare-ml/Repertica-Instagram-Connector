@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { isMovable, plural, stateInfo } from './format';
+import { isMovable, plural, stateInfo, postCode } from './format';
 import type { PlanItem } from './models';
 import { PostDetailComponent } from './post-detail.component';
 import {
@@ -92,7 +92,7 @@ function remember(key: string, value: string): void {
           @if (preview().tiles.length) {
             <div class="ig-grid" [class.full]="crop() === 'full'" [style.--cut]="cut">
               @for (tile of preview().tiles; track tile.item.draft_id) {
-                <div class="tile" tabindex="0" role="button" [attr.aria-label]="'Apri ' + (tile.item.key ?? tile.item.title)"
+                <div class="tile" tabindex="0" role="button" [attr.aria-label]="'Apri ' + code(tile.item.key, tile.item.title)"
                   [class.planned]="!tile.live" [class.movable]="movable(tile)"
                   [class.selected]="tile.item.draft_id === store.detail()?.draft_id"
                   [class.dragging]="!!tile.item.key && dragKey() === tile.item.key"
@@ -103,9 +103,11 @@ function remember(key: string, value: string): void {
                   (click)="open(tile)" (keydown.enter)="open(tile)">
                   <img [src]="cover(tile.item)" alt="" loading="lazy" decoding="async" draggable="false" />
                   <span class="ring" aria-hidden="true"></span>
-                  <span class="carousel" aria-hidden="true"><ri-icon name="carousel" [size]="18" /></span>
+                  @if (tile.item.kind !== 'photo') {
+                    <span class="carousel" aria-hidden="true"><ri-icon [name]="tile.item.kind === 'reel' ? 'play' : 'carousel'" [size]="18" /></span>
+                  }
                   @if (labels()) {
-                    <span class="hover" aria-hidden="true"><b>{{ tile.item.key ?? 'bozza' }}</b> {{ tile.item.title }}</span>
+                    <span class="hover" aria-hidden="true"><b>{{ code(tile.item.key) }}</b> {{ tile.item.title }}</span>
                     @if (!tile.live) {
                       <span class="pill" aria-hidden="true">{{ pill(tile.item).day }}<span class="t"> · {{ pill(tile.item).time }}</span></span>
                       <span [class]="'state-dot tone-dot-' + tone(tile.item)" aria-hidden="true"></span>
@@ -136,6 +138,7 @@ function remember(key: string, value: string): void {
 </section>`,
 })
 export class ProfileComponent {
+  protected readonly code = postCode;
   protected readonly store = inject(Store);
   protected readonly choices = AHEAD_CHOICES;
   protected readonly aheadLabel = aheadLabel;
@@ -201,7 +204,7 @@ export class ProfileComponent {
 
   protected hint(tile: Tile): string {
     const { item } = tile;
-    const head = `${item.key ?? 'Bozza'} · ${item.title}`;
+    const head = `${postCode(item.key, 'Tuo post')} · ${item.title}`;
     if (tile.live) return `${head} — già pubblicato`;
     const pill = this.pill(item);
     return `${head} — ${stateInfo(item.state).label}, ${pill.day} ${pill.time}${this.movable(tile) ? ' · trascina per spostarlo' : ''}`;

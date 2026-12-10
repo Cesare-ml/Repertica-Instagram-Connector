@@ -1,4 +1,4 @@
-// The few official Instagram API calls the cloud needs to publish a carousel and to answer comments. Same paths, same rules as
+// The few official Instagram API calls the cloud needs to publish a post and to answer comments. Same paths, same rules as
 // src/repertica_instagram/meta.py: everything before media_publish only builds private containers.
 
 export class MetaError extends Error {
@@ -15,6 +15,9 @@ export class MetaError extends Error {
 export class PrePublishError extends Error {}
 
 const CONTAINER_WAITS = [2, 4, 8, 15, 30, 45, 60, 60, 60];
+/** A video takes minutes to be processed: ask less often and for longer. */
+const REEL_WAITS = [5, 10, 20, 30, 60, 60, 60, 60, 60, 60, 60];
+export const isVideo = (url) => /\.(mp4|mov)$/i.test(String(url).split('?')[0]);
 /** Cloudflare's free plan allows 50 outgoing calls per run: stop well before, while nothing is published yet. */
 const MAX_CALLS = 46;
 
@@ -86,8 +89,8 @@ export function metaClient(env, { fetcher = fetch, sleep = (s) => new Promise((r
     return { id, username };
   }
 
-  async function awaitContainer(id) {
-    for (const wait of [...CONTAINER_WAITS, null]) {
+  async function awaitContainer(id, waits = CONTAINER_WAITS) {
+    for (const wait of [...waits, null]) {
       if (calls >= MAX_CALLS) throw new MetaError('Troppe richieste in un solo giro: si riprova tra poco');
       const result = await request('GET', String(id), { fields: 'status_code' });
       const status = result.status_code || '';
@@ -95,26 +98,44 @@ export function metaClient(env, { fetcher = fetch, sleep = (s) => new Promise((r
       if (status !== 'IN_PROGRESS' && status !== '') throw new MetaError(`Container ${id}: ${status}`);
       if (wait !== null) await sleep(wait);
     }
-    throw new MetaError('Container non pronto dopo circa 5 minuti: nessun post è stato pubblicato.');
+    throw new MetaError('Instagram non ha finito di preparare il contenuto in tempo: nessun post è stato pubblicato.');
   }
 
-  /** Builds the private containers and returns the id to publish. Throws PrePublishError: safe to retry. */
-  async function prepareCarousel(urls, caption, userTags = []) {
+  const tagsOf = (userTags, slide) => userTags.filter((t) => t.slide === slide).map(({ username, x, y }) => ({ username, x, y }));
+
+  async function create(params, waits) {
+    const container = (await request('POST', `${account}/media`, params)).id;
+    await awaitContainer(container, waits);
+    return container;
+  }
+
+  /**
+   * Builds the private containers and returns the id to publish. Throws PrePublishError: safe to retry.
+   * One picture is a photo post, several are a carousel; a video (with an optional cover after it) is a reel.
+   */
+  async function preparePost(urls, caption, userTags = []) {
     try {
       await checkIdentity();
-      if (!Array.isArray(urls) || urls.length < 2 || urls.length > 20) throw new MetaError('Carosello richiede 2-20 immagini');
+      if (!Array.isArray(urls) || urls.length < 1 || urls.length > 20) throw new MetaError('Un post richiede da 1 a 20 file');
+      if (isVideo(urls[0])) {
+        const reel = { media_type: 'REELS', video_url: urls[0], caption, share_to_feed: 'true' };
+        if (urls[1]) reel.cover_url = urls[1];
+        return await create(reel, REEL_WAITS);
+      }
+      if (urls.length === 1) {
+        const photo = { image_url: urls[0], caption };
+        const tags = tagsOf(userTags, 1);
+        if (tags.length) photo.user_tags = JSON.stringify(tags);
+        return await create(photo);
+      }
       const children = [];
       for (const [index, url] of urls.entries()) {
         const params = { image_url: url, is_carousel_item: 'true' };
-        const tags = userTags.filter((t) => t.slide === index + 1).map(({ username, x, y }) => ({ username, x, y }));
+        const tags = tagsOf(userTags, index + 1);
         if (tags.length) params.user_tags = JSON.stringify(tags);
-        const child = (await request('POST', `${account}/media`, params)).id;
-        await awaitContainer(child);
-        children.push(child);
+        children.push(await create(params));
       }
-      const container = (await request('POST', `${account}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption })).id;
-      await awaitContainer(container);
-      return container;
+      return await create({ media_type: 'CAROUSEL', children: children.join(','), caption });
     } catch (error) {
       throw new PrePublishError(error.message);
     }
@@ -213,7 +234,7 @@ export function metaClient(env, { fetcher = fetch, sleep = (s) => new Promise((r
   }
 
   return {
-    checkIdentity, prepareCarousel, publishContainer, listComments, privateReply, postCommentReply,
+    checkIdentity, preparePost, publishContainer, listComments, privateReply, postCommentReply,
     mediaInsights, mediaCounters, profileCounts,
   };
 }

@@ -2,8 +2,8 @@
 
 <h1 align="center">Repertica Instagram</h1>
 
-<p align="center">Prepara, approva e pubblica i tuoi caroselli Instagram. Pensato per artisti, gratuito e open source.<br>
-<i>Plan, approve and publish your Instagram carousels. Made for artists, free and open source.</i></p>
+<p align="center">Prepara, approva e pubblica foto, caroselli e reel su Instagram. Pensato per artisti, gratuito e open source.<br>
+<i>Plan, approve and publish photos, carousels and reels on Instagram. Made for artists, free and open source.</i></p>
 
 <p align="center"><a href="https://github.com/Cesare-ml/Repertica-Instagram-Connector/releases/latest"><b>⬇ Scarica per Windows o Mac</b></a></p>
 
@@ -11,6 +11,7 @@ Il programma gira **sul tuo computer** e usa **i tuoi** account: nessun abboname
 
 ## Che cosa fa
 
+- **Nuovo post** dalle tue foto (una sola o un carosello, mai ritagliate) o da un video per un **reel**.
 - **Calendario e coda** dei post, con anteprima di come diventa la tua pagina Instagram.
 - **Approvazione post per post**: niente esce senza che tu l'abbia visto. Anche «Pubblica subito».
 - **Pubblica anche a computer spento**, se attivi il cloud (sul tuo Cloudflare, piano gratuito).
@@ -18,6 +19,7 @@ Il programma gira **sul tuo computer** e usa **i tuoi** account: nessun abboname
 - **Statistiche**: quali formati vengono condivisi e salvati di più.
 - **PNG dei commenti**: trasforma un commento in un'immagine per storie e reel.
 - **Più account**, ognuno con post e coda separati.
+- **Copia di sicurezza automatica** di post e cronologia, e il **tuo logo** sulle slide che il programma disegna.
 - Facoltativo: un connettore [MCP](docs/MANUALE.md) per far preparare le bozze a un assistente IA (che non può approvarle).
 
 ## Installazione
@@ -69,7 +71,7 @@ Struttura: `app/` interfaccia (Tauri + Angular) · `src/` motore (Python) · `cl
 
 ## English
 
-A desktop app (Windows, macOS) for artists to plan, review and publish Instagram carousels through Meta's official API, with an approval step for every post, optional publishing from your own Cloudflare account while your computer is off, comment auto-replies and insights. Everything runs on your computer with your own Meta app and Cloudflare account. The interface is currently in Italian; contributions to translate it are welcome.
+A desktop app (Windows, macOS) for artists to plan, review and publish Instagram photos, carousels and reels through Meta's official API, with an approval step for every post, optional publishing from your own Cloudflare account while your computer is off, comment auto-replies and insights. Everything runs on your computer with your own Meta app and Cloudflare account. The interface is currently in Italian; contributions to translate it are welcome.
 
 ## Licenza
 

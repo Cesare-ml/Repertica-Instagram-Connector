@@ -24,7 +24,9 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; background: var(--paper); }
 ri-root { display: block; height: 100%; }
-ri-schedule, ri-profile, ri-overview, ri-queue, ri-results, ri-settings, ri-post-detail, ri-automations, ri-automation-editor { display: block; min-height: 0; }
+ri-schedule, ri-profile, ri-overview, ri-new-post, ri-queue, ri-results, ri-settings, ri-post-detail, ri-automations, ri-automation-editor { display: block; min-height: 0; }
+ri-new-post { height: 100%; }
+ri-backup-card, ri-brand-card { display: block; }
 ri-automation-editor { height: 100%; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 24px; font-weight: 650; letter-spacing: -.01em; }
@@ -428,3 +430,7 @@ button.stat:hover { background: #fbf6ea; }
 .account-select { flex: 1; min-width: 0; background: transparent; color: inherit; border: 1px solid rgba(255,255,255,.28); border-radius: 7px; padding: 4px 6px; font: inherit; }
 .account-select option { color: #16282b; background: #fff; }
 .update-btn { display: flex; gap: 7px; align-items: center; justify-content: center; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: var(--sand); color: #2b1427; font: inherit; font-weight: 650; cursor: pointer; }
+.new-btn { display: flex; gap: 9px; align-items: center; justify-content: center; margin: 0 0 8px; padding: 10px; border: 0; border-radius: 9px; background: var(--sand); color: #2b1427; font: inherit; font-weight: 700; cursor: pointer; }
+.new-btn:hover { filter: brightness(1.06); }
+.new-btn.on { box-shadow: 0 0 0 2px #fff inset; }
+.reel-video { width: 100%; height: 100%; object-fit: contain; background: #000; }

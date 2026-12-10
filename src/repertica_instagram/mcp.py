@@ -101,7 +101,7 @@ TOOLS=[
     tool('repertica_schedule_plan','Queue approved posts','Queue every APPROVED calendar post at its planned time. Idempotent and local: it only stores the jobs (the slides are uploaded to the public hosting when each post is published). Never approves anything: posts waiting for the owner, with placeholders or already published are left alone. dry_run=true only reports. Returns a summary (counts, queued keys, errors, reasons for skipped posts).',
          {'dry_run':{'type':'boolean'}},idempotent=True),
     # --- publishing (only after the owner approved at the terminal) ---------------------
-    tool('repertica_publish_carousel','Publish NOW (live)','PUBLISH LIVE to Instagram only AFTER explicit owner request and local terminal approval. For external JPEG URLs use repertica_bind_public_urls BEFORE approval; URL substitution at publish is disabled.',
+    tool('repertica_publish_carousel','Publish NOW (live)','PUBLISH LIVE (photo, carousel or reel) to Instagram only AFTER explicit owner request and local terminal approval. For external JPEG URLs use repertica_bind_public_urls BEFORE approval; URL substitution at publish is disabled.',
          {'draft_id':{'type':'string'}},['draft_id'],destructive=True,open_world=True),
     tool('repertica_schedule_carousel','Schedule one post','Schedule an APPROVED carousel for the future on this computer. Requires local Task Scheduler or cron run-due every 5 minutes, awake PC and valid Meta token. No pre-creation of short-lived Meta containers.',
          {'draft_id':{'type':'string'},'publish_at':{'type':'string','description':'ISO 8601 with timezone (e.g. 2026-12-10T18:00:00+01:00)'}},['draft_id','publish_at'],open_world=True),

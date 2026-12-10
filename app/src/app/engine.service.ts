@@ -13,6 +13,11 @@ export class EngineError extends Error {
   }
 }
 
+/** Development in a plain browser has no file picker: a test puts the paths in ``window.riDevFiles``. */
+function devFiles(): string[] {
+  return (window as unknown as { riDevFiles?: string[] }).riDevFiles ?? [];
+}
+
 export function inTauri(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
@@ -72,6 +77,23 @@ export class EngineService {
   async pickSaveFile(name: string): Promise<string | null> {
     if (!inTauri()) return null;
     return save({ title: 'Salva immagine', defaultPath: name, filters: [{ name: 'Immagine PNG', extensions: ['png'] }] });
+  }
+
+  /** Photos or a video for a new post; empty when the owner cancels. */
+  async pickMedia(): Promise<string[]> {
+    if (!inTauri()) return devFiles();
+    const chosen = await open({
+      multiple: true, title: 'Scegli le foto o un video',
+      filters: [{ name: 'Foto e video', extensions: ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov'] }],
+    });
+    return Array.isArray(chosen) ? chosen : chosen ? [chosen] : [];
+  }
+
+  /** One picture file; null when the owner cancels. */
+  async pickImage(title: string): Promise<string | null> {
+    if (!inTauri()) return devFiles()[0] ?? null;
+    const chosen = await open({ multiple: false, title, filters: [{ name: 'Immagini', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
+    return typeof chosen === 'string' ? chosen : null;
   }
 
   /** The system folder picker; null when the owner cancels (or in a plain browser). */

@@ -5,13 +5,14 @@ import {
 } from './format';
 import { activeCount, attentionCount } from './automations';
 import { validMilestone } from './results';
+import { contentName, postCode } from './format';
 import type {
   AutomationDetail, AutomationEngine, AutomationEvent, AutomationForm, AutomationItem, AutomationSaved,
   AutomationSimulation, AutomationsScreen, EngineStatus, Hello, ImportResult, MilestoneChoice, MoveResult, OverviewData, PlanData, PlanItem,
   PostDetail, QueueData, QueueOutcome, ResultsData, Snapshot, Accounts,
 } from './models';
 
-export type View = 'overview' | 'schedule' | 'profile' | 'automations' | 'queue' | 'results' | 'comment-png' | 'connections' | 'settings';
+export type View = 'overview' | 'new-post' | 'schedule' | 'profile' | 'automations' | 'queue' | 'results' | 'comment-png' | 'connections' | 'settings';
 /** The automation open in its editor: its id, 'new' for one not saved yet, null for the list. */
 export type AutomationRef = string | null;
 export type ToastKind = 'ok' | 'bad' | 'info';
@@ -375,14 +376,14 @@ export class Store {
   async setDate(key: string, when: string): Promise<boolean> {
     return this.act(async () => {
       const result = await this.engine.call<{ planned_at: string; queue: QueueOutcome }>('plan_set', { key, when });
-      this.reportQueue(result.queue, `Nuova data per ${key}`);
+      this.reportQueue(result.queue, `Nuova data per ${postCode(key)}`);
     });
   }
 
   async setLooseDate(draftId: string, when: string): Promise<boolean> {
     return this.act(async () => {
       const result = await this.engine.call<{key: string; queue: QueueOutcome}>('plan_add', {draft_id: draftId, when});
-      this.reportQueue(result.queue, `Data fissata per ${result.key}`);
+      this.reportQueue(result.queue, `Data fissata per ${postCode(result.key)}`);
     });
   }
 
@@ -392,7 +393,7 @@ export class Store {
       const mine = result.moved.find(m => m.key === key);
       const others = result.moved.length - 1;
       const when = mine?.planned_at ? whenText(splitWhen(mine.planned_at), this.today()) : '';
-      this.reportQueue(result.queue, `${key} spostato${when ? ` a ${when}` : ''}${others > 0 ? ` (${plural(others, 'altro post è scalato', 'altri post sono scalati')})` : ''}`);
+      this.reportQueue(result.queue, `${postCode(key, 'Post')} spostato${when ? ` a ${when}` : ''}${others > 0 ? ` (${plural(others, 'altro post è scalato', 'altri post sono scalati')})` : ''}`);
     });
   }
 
@@ -427,8 +428,8 @@ export class Store {
     const done = await this.act(async () => {
       const result = await this.engine.call<{ queued: string[]; messages: string[]; planned_at: string | null }>('approve', {
         draft_id: detail.draft_id, seen_digest: detail.digest, fixed_date: fixedDate, queue: true });
-      this.toast(result.queued.length ? 'ok' : 'info', result.queued.length ? `${detail.key ?? 'Post'} approvato e messo in coda${result.planned_at ? ' · ' + result.planned_at.slice(0, 16).replace('T', ' ') : ''}`
-        : `${detail.key ?? 'Post'} approvato. ${result.messages.join(' ')}`.trim());
+      this.toast(result.queued.length ? 'ok' : 'info', result.queued.length ? `${postCode(detail.key, 'Post')} approvato e messo in coda${result.planned_at ? ' · ' + result.planned_at.slice(0, 16).replace('T', ' ') : ''}`
+        : `${postCode(detail.key, 'Post')} approvato. ${result.messages.join(' ')}`.trim());
     });
     if (done && next) await this.open(next);
     return done;
@@ -440,7 +441,7 @@ export class Store {
     if (!detail?.digest) return false;
     const account = this.hello()?.account;
     const ok = await this.ask('Pubblicare subito?',
-      `${detail.key ?? detail.title} esce adesso su ${account ? '@' + account : 'Instagram'}, con le ${detail.slides.length} slide e la descrizione che vedi. `
+      `${postCode(detail.key, detail.title)} esce adesso su ${account ? '@' + account : 'Instagram'}, con ${contentName(detail)} e la descrizione che vedi. `
       + (detail.state === 'to_approve' ? 'Confermando lo approvi. ' : '')
       + (detail.notes ? 'Questo post ha una nota da leggere prima di pubblicare: controlla di averla letta. ' : '')
       + 'Una volta uscito, da qui non si può ritirare.', 'Pubblica adesso');
@@ -462,7 +463,7 @@ export class Store {
   async queuePost(key: string): Promise<boolean> {
     return this.act(async () => {
       const result = await this.engine.call<{ queued: string[]; messages: string[] }>('queue_post', { key });
-      this.toast(result.queued.length ? 'ok' : 'bad', result.queued.length ? `${key} è in coda` : (result.messages.join(' ') || `${key} non è stato messo in coda`));
+      this.toast(result.queued.length ? 'ok' : 'bad', result.queued.length ? `${postCode(key, 'Il post')} è in coda` : (result.messages.join(' ') || `${postCode(key, 'Il post')} non è stato messo in coda`));
     });
   }
 
@@ -673,7 +674,7 @@ export class Store {
 
   private reportQueue(queue: QueueOutcome, headline: string): void {
     if (queue.problems.length) {
-      this.toast('bad', `${headline}. Ma ${queue.problems.map(p => `${p.key}: ${p.reason}`).join('; ')}`);
+      this.toast('bad', `${headline}. Ma ${queue.problems.map(p => `${postCode(p.key)}: ${p.reason}`).join('; ')}`);
     } else if (queue.requeued.length) {
       this.toast('ok', `${headline}. L'invio in coda ha seguito la nuova data (${queue.requeued.join(', ')}).`);
     } else {

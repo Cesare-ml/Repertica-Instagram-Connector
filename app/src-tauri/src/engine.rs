@@ -19,9 +19,8 @@ use tokio::sync::oneshot;
 const PROJECT_FILE: &str = "project-dir.txt";
 const STDERR_LINES: usize = 40;
 const ANSWER_SECONDS: u64 = 60;
-const PUBLISH_SECONDS: u64 = 240;
-/// Importing a 90-day calendar converts hundreds of slides.
-const IMPORT_SECONDS: u64 = 900;
+/// Importing a 90-day calendar converts hundreds of slides; a video can take minutes to upload.
+const LONG_SECONDS: u64 = 900;
 /// Where the project usually lives; the owner can pick another folder once (it is remembered).
 const USUAL_PLACES: [&str; 5] = [
     "D:/GitHub/Repertica-Instagram-Connector",
@@ -328,6 +327,12 @@ fn described(launch: &Launch, running: bool, log: Vec<String>) -> EngineStatus {
     }
 }
 
+/// The requests whose answer names the data folder now on screen: the window must be allowed to show its files.
+/// The window starts with `switch_account` (the account looked at last time), so that one counts as much as `hello`.
+fn opens_a_data_folder(method: &str) -> bool {
+    matches!(method, "hello" | "switch_account")
+}
+
 // --- commands --------------------------------------------------------------------------------
 
 /// Ask the engine; the answer is the bridge's `result`, or a rejection `{kind, message}`.
@@ -339,9 +344,9 @@ pub async fn engine_call(
     params: Option<Value>,
 ) -> Result<Value, EngineError> {
     let seconds = match method.as_str() {
-        "import_calendar" => IMPORT_SECONDS,
-        "publish_now" => PUBLISH_SECONDS, // with the cloud it uploads the slides before answering
-        "update_install" => IMPORT_SECONDS, // downloads the installer
+        // Slow work: a long calendar, an installer to download, a video to copy or to upload to the cloud.
+        "import_calendar" | "update_install" | "new_post_prepare" | "new_post_create" | "publish_now" | "approve"
+        | "queue_post" | "plan_set" | "plan_move" | "plan_swap" | "plan_shift" | "backup_now" | "backup_restore" => LONG_SECONDS,
         _ => ANSWER_SECONDS,
     };
     let receiver = engine.send(&app, &method, params.unwrap_or_else(|| json!({})))?;
@@ -350,8 +355,8 @@ pub async fn engine_call(
         Ok(Err(_)) => return Err(EngineError::internal("Il motore si è fermato senza rispondere")),
         Err(_) => return Err(EngineError::internal("Il motore non ha risposto in tempo")),
     };
-    if method == "hello" {
-        // The slides and covers sit in the data folder: only that folder may be shown through the asset protocol.
+    if opens_a_data_folder(&method) {
+        // The slides, covers and videos sit in the data folder: only that folder may be shown through the asset protocol.
         if let Some(dir) = reply.get("data_dir").and_then(Value::as_str) {
             app.asset_protocol_scope()
                 .allow_directory(dir, true)
@@ -439,6 +444,16 @@ mod tests {
         assert_eq!(from_source.source, Some(full.join("src")));
         assert!(find_engine(&[], Some(app.path().join("manca"))).is_none());
         assert!(find_engine(&[], None).is_none());
+    }
+
+    #[test]
+    fn the_request_the_window_starts_with_lets_it_show_the_pictures() {
+        assert!(opens_a_data_folder("switch_account"));
+        assert!(opens_a_data_folder("hello"));
+        assert!(!opens_a_data_folder("plan"));
+        // The window and this list must stay in step.
+        let store = include_str!("../../src/app/store.service.ts");
+        assert!(store.contains("call<Hello>('switch_account'"));
     }
 
     #[test]

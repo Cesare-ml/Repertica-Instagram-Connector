@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
-  CAPTION_LIMITS, captionCounts, captionProblem, stateInfo, toInputValue, whenText,
-} from './format';
+  CAPTION_LIMITS, captionCounts, captionProblem, contentName, stateInfo, toInputValue, whenText, postCode } from './format';
 import { Store } from './store.service';
 import { IconComponent, StateChipComponent } from './ui';
 
@@ -17,7 +16,7 @@ import { IconComponent, StateChipComponent } from './ui';
 <aside class="detail" aria-label="Dettaglio del post">
   <header class="detail-head">
     <div class="grow">
-      <div class="kicker">{{ d.key ?? 'Fuori calendario' }}@if (d.planned_at) { · {{ whenLabel() }} }</div>
+      <div class="kicker">{{ d.key ? code(d.key, 'Creato da te') : 'Fuori calendario' }}@if (d.planned_at) { · {{ whenLabel() }} }</div>
       <h2>{{ d.title }}</h2>
     </div>
     <ri-state [state]="d.state" />
@@ -28,22 +27,28 @@ import { IconComponent, StateChipComponent } from './ui';
     <div class="detail-top">
       <section class="viewer" tabindex="0" (keydown.arrowLeft)="step(-1)" (keydown.arrowRight)="step(1)" aria-label="Slide del carosello">
         <div class="slide-frame">
-          @if (d.slides.length) {
+          @if (d.kind === 'reel' && d.video) {
+            <video class="slide reel-video" [src]="store.fileUrl(d.video)" [poster]="store.fileUrl(d.slides[0])" controls preload="metadata"></video>
+          } @else if (d.slides.length) {
             <img class="slide" [src]="store.fileUrl(d.slides[slide()])" [alt]="'Slide ' + (slide() + 1)" />
-            <button class="nav-btn prev" (click)="step(-1)" [disabled]="slide() === 0" aria-label="Slide precedente"><ri-icon name="left" /></button>
-            <button class="nav-btn next" (click)="step(1)" [disabled]="slide() === d.slides.length - 1" aria-label="Slide successiva"><ri-icon name="right" /></button>
-            <span class="counter">{{ slide() + 1 }} / {{ d.slides.length }}</span>
+            @if (d.slides.length > 1) {
+              <button class="nav-btn prev" (click)="step(-1)" [disabled]="slide() === 0" aria-label="Slide precedente"><ri-icon name="left" /></button>
+              <button class="nav-btn next" (click)="step(1)" [disabled]="slide() === d.slides.length - 1" aria-label="Slide successiva"><ri-icon name="right" /></button>
+              <span class="counter">{{ slide() + 1 }} / {{ d.slides.length }}</span>
+            }
           } @else {
             <div class="slide missing">Nessuna slide</div>
           }
         </div>
-        <div class="strip">
-          @for (path of d.slides; track path; let i = $index) {
-            <button class="strip-item" [class.on]="i === slide()" (click)="slide.set(i)" [attr.aria-label]="'Vai alla slide ' + (i + 1)">
-              <img [src]="store.fileUrl(path)" alt="" loading="lazy" />
-            </button>
-          }
-        </div>
+        @if (d.slides.length > 1) {
+          <div class="strip">
+            @for (path of d.slides; track path; let i = $index) {
+              <button class="strip-item" [class.on]="i === slide()" (click)="slide.set(i)" [attr.aria-label]="'Vai alla slide ' + (i + 1)">
+                <img [src]="store.fileUrl(path)" alt="" loading="lazy" />
+              </button>
+            }
+          </div>
+        }
       </section>
 
       <section class="caption-box">
@@ -125,7 +130,7 @@ import { IconComponent, StateChipComponent } from './ui';
           <p class="muted small">Correggi la descrizione (o i file) e il post tornerà approvabile.</p>
         }
         @case ('to_approve') {
-          <p>Approvando confermi di aver guardato le {{ d.slides.length }} slide e letto la descrizione <b>così com'è ora</b>. Se cambi qualcosa dopo, l'approvazione si ritira.</p>
+          <p>Approvando confermi di aver guardato {{ what(d) }} e letto la descrizione <b>così com'è ora</b>. Se cambi qualcosa dopo, l'approvazione si ritira.</p>
           @if (d.key) {
             <label class="check"><input type="checkbox" [ngModel]="fixedDate()" (ngModelChange)="fixedDate.set($event)" /> Mantieni la data indicata (per esempio Natale)</label>
             <p class="muted small">{{ fixedDate() ? 'Il post resta nella data indicata sopra.' : 'Il post andrà nel primo orario libero dopo quelli già in coda.' }}</p>
@@ -193,9 +198,11 @@ import { IconComponent, StateChipComponent } from './ui';
 }`,
 })
 export class PostDetailComponent {
+  protected readonly code = postCode;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly store = inject(Store);
   protected readonly limits = CAPTION_LIMITS;
+  protected readonly what = contentName;
 
   protected readonly d = this.store.detail;
   protected readonly slide = signal(0);
@@ -302,6 +309,6 @@ export class PostDetailComponent {
   protected async cancelQueued(): Promise<void> {
     const d = this.d();
     const job = d?.jobs.find(j => j.status === 'scheduled');
-    if (d && job) await this.store.cancelJob(job.id, d.key ?? d.title);
+    if (d && job) await this.store.cancelJob(job.id, postCode(d.key, d.title));
   }
 }

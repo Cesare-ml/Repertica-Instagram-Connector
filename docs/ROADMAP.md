@@ -1,7 +1,9 @@
 # Storia e prossimi passi
 
-## Che cosa c'è (0.14.0, prima versione pubblica)
+## Che cosa c'è (0.15.0)
 
+- «Nuovo post» nell'app: foto singole, caroselli e reel, anche dal cloud.
+- Copia di sicurezza giornaliera con ripristino; nome e logo personali sulle slide.
 - Caroselli da cartelle o generati dal programma, calendario, coda, approvazione post per post, «Pubblica subito».
 - Pubblicazione dal computer ogni 5 minuti, oppure dal proprio Cloudflare a computer spento.
 - Risposte automatiche ai commenti (risposta pubblica e messaggio privato), con limiti e storia di ogni invio.
@@ -17,12 +19,11 @@
 - L'installer su un computer pulito.
 - Le risposte automatiche verso persone senza un ruolo nell'app Meta (serve l'Advanced Access).
 - Un secondo account reale.
+- Un reel e una foto singola pubblicati su Instagram vero (provati con un Instagram finto).
 
 ## Idee per il futuro
 
 - Approvare i post dal telefono.
-- Copia di sicurezza automatica dell'archivio.
-- Creare un post partendo dalle proprie foto, dentro l'app.
 - Interfaccia in inglese e in altre lingue.
 - Risposte ai commenti immediate, con i webhook di Meta.
 - Installer firmati.

@@ -9,6 +9,7 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 
+from .media import file_digest, is_video, kind_of
 from .automation_schema import SCHEMA as AUTOMATION_SCHEMA
 
 
@@ -165,13 +166,14 @@ class Store:
                 'AND id NOT IN (SELECT draft_id FROM calendar_plan) ORDER BY created_at DESC').fetchall()]
 
     def content_digest(self, draft_id: str) -> str:
-        """Covers manifest AND every JPEG; modifying anything revokes approval."""
+        """Covers the manifest AND every file of the post; modifying anything revokes approval."""
         data = self.get(draft_id)
         manifest = data['manifest']
         h = hashlib.sha256(json.dumps(manifest, sort_keys=True, ensure_ascii=False).encode('utf-8'))
         images = manifest.get('images', [])
-        if len(images) < 2 or len(images) > 20:
-            raise ValueError('Il carosello deve contenere 2-20 immagini')
+        reel = kind_of(manifest) == 'reel'
+        if not 1 <= len(images) <= 20 or (reel and len(images) != 1):
+            raise ValueError('Un post deve avere da 1 a 20 immagini')
         draft_dir = (self.drafts_dir / draft_id).resolve()
         # Approval covers both the source slides and the visual contact sheet.
         # Do not let an agent replace the preview after the user reviewed it.
@@ -183,6 +185,11 @@ class Store:
             with path.open('rb') as file:
                 for block in iter(lambda: file.read(65536), b''):
                     h.update(block)
+        if reel:
+            video = Path(manifest.get('video') or '').resolve()
+            if draft_dir not in video.parents or not is_video(video.name):
+                raise ValueError('Il video della bozza è esterno o non è un MP4/MOV')
+            h.update(file_digest(video))
         return h.hexdigest()
 
     def approve(self, draft_id: str, expected_digest: str | None = None):

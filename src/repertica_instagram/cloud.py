@@ -20,12 +20,15 @@ from urllib.request import Request, urlopen
 
 from . import __version__
 from .automations import definition_digest
+from .media import hosted_files, kind_of
 from .validate import validate_public_https_url, validate_user_tags
 
 CONFIG_FILE = 'cloud.json'
 STATE_FILE = 'cloud-state.json'
 LOCK_FILE = 'cloud-lock.db'
 PROTOCOL = 1
+OUTDATED = ('Per pubblicare foto singole e reel a computer spento il cloud va aggiornato: apri Collegamenti e premi '
+            '«Aggiorna il cloud».')
 BATCH = 20                      # the Worker accepts at most this many posts per request (free plan limits)
 MAX_AUTOMATIONS = 10            # switched on or paused: what one run of the free plan can look after
 HISTORY_BATCH = 15
@@ -173,15 +176,35 @@ class CloudLink:
         manifest = self.store.get(job['draft_id'])['manifest']
         images = manifest['images']
         bound = json.loads(job['public_urls']) if job['public_urls'] else None
-        urls = service.ensure_hosting(images, bound, manifest.get('public_urls'))
+        urls = service.ensure_hosting(hosted_files(manifest), bound, manifest.get('public_urls'))
         if urls is None:
-            uploader = service.r2_factory(service.settings)
-            urls = [uploader.upload(Path(file), f'instagram/drafts/{job["draft_id"]}/slide-{i:02d}.jpg')
-                    for i, file in enumerate(images, 1)]
+            urls = service.upload_post(job['draft_id'], manifest)
         title = self.store.tags_get(job['draft_id']).get('title') or manifest['caption'].split('\n', 1)[0]
         return {'id': job['id'], 'draft_id': job['draft_id'], 'publish_at': int(_stamp(job['publish_at']).timestamp()),
                 'grace_minutes': service.settings.late_grace_minutes, 'caption': manifest['caption'], 'urls': urls,
                 'user_tags': validate_user_tags(manifest.get('user_tags'), len(images)), 'label': title[:100]}
+
+    def _can_send(self, to_send: list, keep: list, results: list, now: datetime) -> tuple[list, str | None]:
+        """A cloud activated before photos and reels existed would refuse them: hold those back and say so."""
+        features = None
+        ready, outdated = [], None
+        for job, fingerprint in to_send:
+            kind = kind_of(self.store.get(job['draft_id'])['manifest'])
+            if kind != 'carousel':
+                if features is None:
+                    features = set(self.client.status().get('features') or [])
+                if kind not in features:
+                    grace = timedelta(minutes=self.service.settings.late_grace_minutes)
+                    if now > _stamp(job['publish_at']) + grace:
+                        message = f'{OUTDATED} Il post non è uscito: dagli un nuovo orario.'
+                        self.store.end_job(job['id'], 'missed', message)
+                        keep.remove(job['id'])
+                        results.append({'job_id': job['id'], 'draft_id': job['draft_id'], 'status': 'missed', 'error': message})
+                    else:
+                        outdated = OUTDATED
+                    continue
+            ready.append((job, fingerprint))
+        return ready, outdated
 
     def _waiting(self) -> list[dict]:
         return self.store.list_jobs(limit=5000, status=['scheduled', 'running'])
@@ -223,32 +246,34 @@ class CloudLink:
             if job['status'] == 'scheduled' and changed:
                 to_send.append((job, fingerprint))
 
+        ready, outdated = self._can_send(to_send, keep, results, now)
         started = time.monotonic()
         problem = None
         position = 0
         while True:
             batch: list[tuple[dict, str]] = []
             payloads: list[dict] = []
-            while position < len(to_send) and len(batch) < BATCH and problem is None:
+            while position < len(ready) and len(batch) < BATCH and problem is None:
                 if time.monotonic() - started > upload_budget:
                     break
-                job, fingerprint = to_send[position]
+                job, fingerprint = ready[position]
                 position += 1
                 try:
                     payloads.append(self._payload(job))
                     batch.append((job, fingerprint))
                 except Exception as exc:
-                    problem = f'Non riesco a caricare le immagini di un post: {str(exc)[:300]}'
+                    problem = f'Non riesco a caricare i file di un post: {str(exc)[:300]}'
             report = client.sync(payloads, keep)
             for job, fingerprint in batch:
                 sent[job['id']] = fingerprint
             state.update({'sent': sent})
             write_state(store.base, state)
-            if problem or position >= len(to_send) or time.monotonic() - started > upload_budget:
+            if problem or position >= len(ready) or time.monotonic() - started > upload_budget:
                 break
 
         results += self._apply(report, sent, now)
-        waiting_upload = sum(1 for job, fingerprint in to_send if sent.get(job['id']) != fingerprint)
+        waiting_upload = sum(1 for job, fingerprint in to_send if job['id'] in keep and sent.get(job['id']) != fingerprint)
+        problem = problem or outdated
         alive = report.get('last_run')
         state.update({'sent': {k: v for k, v in sent.items() if k in set(keep)}, 'last_ok': now.isoformat(),
                       'cloud_last_run': _iso(alive), 'waiting_upload': waiting_upload, 'problem': problem})

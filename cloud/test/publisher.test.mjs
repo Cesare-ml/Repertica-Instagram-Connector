@@ -154,3 +154,33 @@ test('the PC can send posts, ask how it is going and check the account', async (
   assert.equal(bad.status, 400);
   assert.equal(row(env, 'b'), undefined);
 });
+
+test('one picture is published as a photo post', async () => {
+  const env = environment();
+  const instagram = fakeInstagram();
+  await sync(env, { jobs: [post('p', 1000, { urls: ['https://img.example/1.jpg'], user_tags: [{ slide: 1, username: 'a', x: 0.5, y: 0.5 }] })], keep: ['p'] }, 900);
+  const results = await runDue(env, { ...instagram, now: () => 1001 });
+  assert.equal(results[0].status, 'published');
+  const created = instagram.world.calls.filter((c) => c.path === '1789/media');
+  assert.equal(created.length, 1);
+  assert.deepEqual(created[0].params, { image_url: 'https://img.example/1.jpg', caption: 'Una didascalia #arte', user_tags: '[{"username":"a","x":0.5,"y":0.5}]' });
+});
+
+test('a video is published as a reel, with its cover', async () => {
+  const env = environment();
+  const instagram = fakeInstagram();
+  await sync(env, { jobs: [post('r', 1000, { urls: ['https://img.example/v.mp4', 'https://img.example/cover.jpg'] })], keep: ['r'] }, 900);
+  const results = await runDue(env, { ...instagram, now: () => 1001 });
+  assert.equal(results[0].status, 'published');
+  const created = instagram.world.calls.filter((c) => c.path === '1789/media');
+  assert.deepEqual(created.map((c) => c.params), [{ media_type: 'REELS', video_url: 'https://img.example/v.mp4',
+    caption: 'Una didascalia #arte', share_to_feed: 'true', cover_url: 'https://img.example/cover.jpg' }]);
+});
+
+test('the cloud says it can publish photos and reels, and refuses a video among pictures', async () => {
+  const env = environment();
+  const answer = await sync(env, { jobs: [], keep: [] }, 900);
+  assert.deepEqual(answer.features, ['photo', 'reel']);
+  const mixed = post('x', 1000, { urls: ['https://img.example/v.mp4', 'https://img.example/1.jpg', 'https://img.example/2.jpg'] });
+  await assert.rejects(sync(env, { jobs: [mixed], keep: ['x'] }, 900), /Post non valido/);
+});

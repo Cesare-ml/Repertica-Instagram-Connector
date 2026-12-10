@@ -92,7 +92,8 @@ def bundled_mark_path() -> Path:
     return Path(__file__).resolve().parent / 'assets' / 'repertica-mark-1024.png'
 
 
-def draw_wordmark(im: Image.Image, logo_path: str | None, color: str):
+def draw_wordmark(im: Image.Image, logo_path: str | None, color: str, brand: dict | None = None):
+    """The top of a slide: the user's logo, or their name. ``brand`` None (or 'house') is the Repertica look."""
     d=ImageDraw.Draw(im)
     if logo_path:
         path=Path(logo_path).expanduser().resolve()
@@ -105,7 +106,11 @@ def draw_wordmark(im: Image.Image, logo_path: str | None, color: str):
             src.thumbnail((310,75),Image.Resampling.LANCZOS)
             im.paste(src,(88,72),src)
         return
-    # Default: official Repertica symbol + legible typographic wordmark.
+    if brand is not None and not brand.get('house'):
+        if brand.get('name'):
+            draw_fitted(d,(88,78),brand['name'],900,60,34,22,color,True)
+        return
+    # Repertica's own look: official symbol + legible typographic wordmark.
     # The fallback stays available when running an old source ZIP without the asset.
     mark = bundled_mark_path()
     if mark.is_file():
@@ -140,7 +145,7 @@ def art_image(path_str: str, rect, im):
 
 
 def draw_slide(spec: dict[str,Any], number: int, total: int, palette: str='editorial',
-               size='portrait', logo_path: str | None=None) -> Image.Image:
+               size='portrait', logo_path: str | None=None, brand: dict | None=None) -> Image.Image:
     if not isinstance(spec,dict):
         raise ValueError('Ogni slide deve essere un oggetto')
     kind=spec.get('layout','content')
@@ -162,7 +167,7 @@ def draw_slide(spec: dict[str,Any], number: int, total: int, palette: str='edito
     if size not in ('portrait','square'): raise ValueError('Size: portrait o square')
     im=Image.new('RGB',(W,H),p['bg'])
     d=ImageDraw.Draw(im)
-    draw_wordmark(im,logo_path,p['ink'])
+    draw_wordmark(im,logo_path,p['ink'],brand)
     d=ImageDraw.Draw(im)
     d.line([(86,164),(994,164)],fill=p['sub'],width=2)
     if kind=='cover':
@@ -204,20 +209,22 @@ def draw_slide(spec: dict[str,Any], number: int, total: int, palette: str='edito
             draw_fitted(d,(148,end+38),body,760,int(H*.19),37,25,p['ink'])
     # Footer and page number
     d.line([(86,H-120),(994,H-120)],fill=p['sub'],width=2)
-    d.text((88,H-94),'REPERTICA  /  ARTE INDIPENDENTE',font=get_font(23,True),fill=p['sub'])
+    footer='REPERTICA  /  ARTE INDIPENDENTE' if brand is None or brand.get('house') else str(brand.get('name') or '').upper()
+    if footer:
+        d.text((88,H-94),footer[:44],font=get_font(23,True),fill=p['sub'])
     counter=f'{number:02d} / {total:02d}'
     d.text((994-text_width(d,counter,get_font(24,True)),H-94),counter,font=get_font(24,True),fill=p['accent'])
     return im
 
 
-def render_carousel(slides: list[dict], folder: Path, *, palette='editorial',size='portrait',logo_path=None):
+def render_carousel(slides: list[dict], folder: Path, *, palette='editorial',size='portrait',logo_path=None,brand=None):
     if not isinstance(slides,list) or not 2 <= len(slides) <= 20:
         raise ValueError('Carosello: da 2 a 20 slide')
     folder.mkdir(parents=True,exist_ok=True)
     output=[]
     thumbs=[]
     for i,slide in enumerate(slides,1):
-        im=draw_slide(slide,i,len(slides),palette,size,logo_path)
+        im=draw_slide(slide,i,len(slides),palette,size,logo_path,brand)
         output_path=folder/f'slide-{i:02d}.jpg'
         im.save(output_path,'JPEG',quality=92,optimize=True,subsampling=0)
         output.append(str(output_path.resolve()))

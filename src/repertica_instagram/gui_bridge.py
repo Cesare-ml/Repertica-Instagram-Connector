@@ -28,9 +28,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import __version__, accounts
+from .gui_archive import ArchiveMixin
 from .gui_automations import AutomationsMixin
+from .gui_new_post import NewPostMixin
 from .gui_results import ResultsMixin
 from .gui_setup import SetupMixin
+from .media import hosted_files, kind_of
 from .meta import MetaError
 from .overview import overview
 from .queueing import fixed_date_suggested
@@ -68,7 +71,7 @@ def excerpt_of(caption: str, title: str, limit: int = 140) -> str:
     return ' '.join(lines)[:limit]
 
 
-class Bridge(AutomationsMixin, ResultsMixin, SetupMixin):
+class Bridge(AutomationsMixin, ResultsMixin, SetupMixin, NewPostMixin, ArchiveMixin):
     def __init__(self, service: Service, now=None):
         self.service = service
         self._main = service            # the account in .env; the others are opened from it
@@ -117,7 +120,7 @@ class Bridge(AutomationsMixin, ResultsMixin, SetupMixin):
 
     def _item(self, entry: dict, titles: dict) -> dict:
         """One calendar row for a list: small, with a cover picture and the real state."""
-        item = {key: entry[key] for key in ('key', 'draft_id', 'planned_at', 'state', 'blockers', 'slides',
+        item = {key: entry[key] for key in ('key', 'draft_id', 'planned_at', 'state', 'blockers', 'slides', 'kind',
                                             'job', 'last_error', 'edited', 'past')}
         item['title'] = titles.get(entry['draft_id'], {}).get('title') or first_line(entry['caption_head'])
         item['excerpt'] = excerpt_of(entry['caption_head'], item['title'])
@@ -134,7 +137,8 @@ class Bridge(AutomationsMixin, ResultsMixin, SetupMixin):
         caption = manifest.get('caption') or ''
         title = titles.get(row['id'], {}).get('title') or first_line(caption)
         return {'key': None, 'draft_id': row['id'], 'planned_at': None, 'state': found['state'],
-                'blockers': found['blockers'], 'slides': len(images), 'job': service._slim_job(found['last']),
+                'blockers': found['blockers'], 'slides': len(images), 'kind': kind_of(manifest),
+                'job': service._slim_job(found['last']),
                 'last_error': row.get('last_error'), 'edited': bool(manifest.get('caption_edited_at')), 'past': False,
                 'title': title, 'excerpt': excerpt_of(caption, title),
                 'has_notes': bool(manifest.get('notes')), 'when': self._when(None),
@@ -256,6 +260,7 @@ class Bridge(AutomationsMixin, ResultsMixin, SetupMixin):
             'edited': bool(manifest.get('caption_edited_at')), 'edited_at': manifest.get('caption_edited_at'),
             'stats': caption_stats(caption), 'notes': manifest.get('notes', ''),
             'slides': images, 'preview': manifest.get('preview'),
+            'kind': kind_of(manifest), 'video': manifest.get('video'), 'seconds': manifest.get('seconds'),
             'slide_texts': [s for s in (manifest.get('slides') or []) if isinstance(s, dict)],
             'user_tags': manifest.get('user_tags') or [],
             'jobs': jobs, 'queued': bool(job and job['status'] == 'scheduled'),
@@ -463,7 +468,7 @@ class Bridge(AutomationsMixin, ResultsMixin, SetupMixin):
             else:
                 try:
                     manifest = service.store.get(draft_id)['manifest']
-                    urls = service.ensure_hosting(manifest['images'], None, manifest.get('public_urls'))
+                    urls = service.ensure_hosting(hosted_files(manifest), None, manifest.get('public_urls'))
                     scheduled = service.store.schedule_next(key, service.tz, self._now(), urls)
                     when = service._local(scheduled['publish_at'])
                     note = self._cloud_note()

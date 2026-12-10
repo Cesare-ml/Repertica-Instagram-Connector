@@ -349,8 +349,11 @@ class MetaAPI:
     # Images usually finish within seconds, so start quickly and back off.
     CONTAINER_WAITS=(2,4,8,15,30,45,60,60,60)
 
-    def await_container(self,container_id):
-        for wait in (*self.CONTAINER_WAITS,None):
+    # A video takes minutes to be processed: ask less often and for longer.
+    REEL_WAITS=(5,10,20,30,60,60,60,60,60,60,60)
+
+    def await_container(self,container_id,waits=None):
+        for wait in (*(waits or self.CONTAINER_WAITS),None):
             result=self._request('GET',str(container_id),{'fields':'status_code'})
             status=result.get('status_code','')
             if status in ('FINISHED','PUBLISHED'):
@@ -361,7 +364,7 @@ class MetaAPI:
                 raise MetaError(f'Stato container inatteso: {status}')
             if wait is not None:
                 self._sleep(wait)
-        raise MetaError('Container non pronto dopo circa 5 minuti: nessun post è stato pubblicato.')
+        raise MetaError('Instagram non ha finito di preparare il contenuto in tempo: nessun post è stato pubblicato.')
 
     def publish_carousel(self,urls:list[str],caption:str,user_tags:list[dict]|None=None):
         """Only called after local approval & database claim by the service layer.
@@ -390,6 +393,37 @@ class MetaAPI:
             self.await_container(container)
         except (MetaError,ValueError) as exc:
             raise MetaPrePublishError(str(exc)) from exc
+        return self._publish_container(container)
+
+    def publish_photo(self,url:str,caption:str,user_tags:list[dict]|None=None):
+        """A post with a single picture. Same promise as publish_carousel about retrying."""
+        try:
+            validate_public_https_url(url)
+            params={'image_url':url,'caption':caption}
+            tags=[{k:tag[k] for k in ('username','x','y')} for tag in validate_user_tags(user_tags,1)]
+            if tags:
+                params['user_tags']=json.dumps(tags,ensure_ascii=True)
+            container=self.create_media(params)
+            self.await_container(container)
+        except (MetaError,ValueError) as exc:
+            raise MetaPrePublishError(str(exc)) from exc
+        return self._publish_container(container)
+
+    def publish_reel(self,video_url:str,caption:str,cover_url:str|None=None):
+        """A reel, also shown in the profile grid. Same promise as publish_carousel about retrying."""
+        try:
+            validate_public_https_url(video_url)
+            params={'media_type':'REELS','video_url':video_url,'caption':caption,'share_to_feed':'true'}
+            if cover_url:
+                params['cover_url']=validate_public_https_url(cover_url)
+            container=self.create_media(params)
+            self.await_container(container,self.REEL_WAITS)
+        except (MetaError,ValueError) as exc:
+            raise MetaPrePublishError(str(exc)) from exc
+        return self._publish_container(container)
+
+    def _publish_container(self,container):
+        """The one irreversible call: any failure here is uncertain."""
         published=self._request('POST',f'{self.settings.ig_user_id}/media_publish',{'creation_id':container})
         if not published.get('id'):
             raise MetaError('Pubblicazione senza ID: verifica lo stato prima di ritentare')

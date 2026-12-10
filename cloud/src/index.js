@@ -2,10 +2,12 @@
 // Every request needs the key only this PC has (CLOUD_KEY); there is nothing public here.
 import { runAutomations, syncAutomations } from './automations.js';
 import { runInsights, syncInsights } from './insights.js';
-import { metaClient } from './meta.js';
+import { isVideo, metaClient } from './meta.js';
 import { runDue } from './publisher.js';
 
 export const PROTOCOL = 1;
+/** What this cloud can publish besides carousels: the PC sends a post of these kinds only if it is listed. */
+export const FEATURES = ['photo', 'reel'];
 /** How far back the PC is told what happened: longer than any realistic absence. */
 const HISTORY_SECONDS = 90 * 24 * 3600;
 const MAX_BODY = 2_000_000;
@@ -34,8 +36,9 @@ const isText = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= 
 function checkJob(job) {
   const ok = job && isText(job.id, 64) && isText(job.draft_id, 64) && Number.isInteger(job.publish_at)
     && Number.isInteger(job.grace_minutes) && job.grace_minutes >= 5 && job.grace_minutes <= 1440
-    && isText(job.caption, 2200 * 4) && Array.isArray(job.urls) && job.urls.length >= 2 && job.urls.length <= 20
-    && job.urls.every((u) => isText(u, 2048) && u.startsWith('https://')) && Array.isArray(job.user_tags);
+    && isText(job.caption, 2200 * 4) && Array.isArray(job.urls) && job.urls.length >= 1 && job.urls.length <= 20
+    && job.urls.every((u) => isText(u, 2048) && u.startsWith('https://')) && Array.isArray(job.user_tags)
+    && (!isVideo(job.urls[0]) || job.urls.length <= 2);
   if (!ok) throw new Error('Post non valido');
 }
 
@@ -76,7 +79,7 @@ async function report(env, now) {
     "SELECT id,draft_id,status,attempts,media_id,finished_at,last_error,publish_at FROM jobs WHERE status='scheduled' OR status='running' OR updated_at>?1",
   ).bind(now - HISTORY_SECONDS).all()).results;
   const last = await env.DB.prepare("SELECT value FROM state WHERE key='last_run'").first();
-  return { protocol: PROTOCOL, now, last_run: last ? Number(last.value) : null, jobs: rows };
+  return { protocol: PROTOCOL, features: FEATURES, now, last_run: last ? Number(last.value) : null, jobs: rows };
 }
 
 export async function handle(request, env, options = {}) {
@@ -114,5 +117,6 @@ export async function everyMinute(env, options = {}) {
 
 export default {
   fetch: (request, env) => handle(request, env),
-  scheduled: (_event, env, ctx) => ctx.waitUntil(everyMinute(env)),
+  // Awaited by the runtime: preparing a video can take several minutes.
+  scheduled: async (_event, env) => { await everyMinute(env); },
 };

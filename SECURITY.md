@@ -112,6 +112,12 @@ Rispondere in automatico ai commenti sotto un post, con una risposta pubblica e 
 - Il database D1 `repertica-instagram` contiene didascalie, indirizzi delle immagini e, per le automazioni, nomi e testi dei commenti (cancellati dopo 90 giorni).
 - Per revocare tutto: `Spegni-Cloud.cmd`, poi elimina il Worker `repertica-instagram` dal pannello Cloudflare.
 
+## Copia di sicurezza (v0.15.0)
+
+- Copia l'archivio (database, immagini, video) in una cartella scelta dall'utente; **non** copia `.env`, `account.env` né `cloud.json`.
+- Chi può leggere quella cartella legge i tuoi post: se la metti in un cloud condiviso, tienilo presente.
+- Il ripristino toglie ogni post dalla coda e si rifiuta con il cloud acceso, per non pubblicare due volte.
+
 ## Più account (v0.12.0)
 
 - Solo il proprietario ne aggiunge uno (`add-account`, terminale interattivo, frase `COLLEGA @nome`).

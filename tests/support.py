@@ -1,4 +1,5 @@
 """Shared helpers for tests: fake Meta/R2, calendar fixtures. No network, no real secrets."""
+import struct
 from dataclasses import replace
 from pathlib import Path
 
@@ -73,6 +74,12 @@ def meta_factory(outcomes=None, posted=None, world=None):
                 raise MetaNetworkError('rete assente')
             return dict(world['fields'].get(media_id, {}))
 
+        def publish_photo(self, url, caption, user_tags=None):
+            return self.publish_carousel([url], caption)
+
+        def publish_reel(self, video_url, caption, cover_url=None):
+            return self.publish_carousel([video_url] + ([cover_url] if cover_url else []), caption)
+
         def publish_carousel(self, urls, caption):
             step = outcomes.pop(0) if outcomes else 'ok'
             if step == 'pre':
@@ -92,8 +99,29 @@ class FakeUploader:
     def upload(self, path, key):
         return 'https://media.example.com/' + key
 
+    def upload_video(self, path, key):
+        return 'https://media.example.com/' + key
+
     def delete(self, key):
         self.deleted.append(key)
+
+
+def make_video(path, seconds=8, width=1080, height=1920, turned=False):
+    """A tiny file with the structure of a phone video: data first, index at the end. It cannot be played."""
+    def box(name, payload):
+        return struct.pack('>I4s', 8 + len(payload), name) + payload
+
+    start = box(b'ftyp', b'isom\0\0\0\0isomiso2')
+    data = box(b'mdat', bytes(range(256)) * 4)
+    movie = box(b'mvhd', struct.pack('>IIIII', 0, 0, 0, 1000, int(seconds * 1000)) + bytes(80))
+    one = 0x00010000
+    matrix = (0, one, 0, -one, 0, 0, 0, 0, 0x40000000) if turned else (one, 0, 0, 0, one, 0, 0, 0, 0x40000000)
+    track = box(b'tkhd', bytes(40) + struct.pack('>9i', *matrix) + struct.pack('>II', width << 16, height << 16))
+    offsets = box(b'stco', struct.pack('>III', 0, 1, len(start) + 8))
+    track = box(b'trak', track + box(b'mdia', box(b'minf', box(b'stbl', offsets))))
+    path = Path(path)
+    path.write_bytes(start + data + box(b'moov', movie + track))
+    return path
 
 
 def ready_service(tmp, outcomes=None, world=None, **changes):
