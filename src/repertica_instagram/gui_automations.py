@@ -86,7 +86,7 @@ class AutomationsMixin:
                 'kind': 'reel' if row['product_type'] == 'REELS' else 'post', 'comments': row['comments_count'],
                 'source': 'instagram'}
         titles = store.tags_for(('title',))
-        for row in reversed(store.published_posts()[-MEDIA_SHOWN:]):
+        for row in reversed(service.measurable_posts()[-MEDIA_SHOWN:]):
             label = titles.get(row['id'], {}).get('title')
             if not label:
                 try:

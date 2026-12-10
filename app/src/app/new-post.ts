@@ -4,6 +4,12 @@ export interface ChosenPhoto { path: string; view: string; name: string; width: 
 export interface ChosenVideo { path: string; view: string; name: string; seconds: number; width: number; height: number; megabytes: number }
 
 export const MAX_PHOTOS = 20;
+export const STORY_SECONDS = 60;
+
+/** Whether a photo has the shape of a phone screen, so a story needs no coloured margin around it. */
+export function fillsTheScreen(photo: { width: number; height: number } | undefined): boolean {
+  return !!photo && Math.abs(photo.width / photo.height - 9 / 16) < 0.01;
+}
 
 /** Moves one photo a step left or right; the order on screen is the order of the slides. */
 export function moved<T>(list: T[], index: number, step: -1 | 1): T[] {

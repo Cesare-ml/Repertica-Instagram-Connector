@@ -20,7 +20,7 @@ export interface When {
 }
 
 /** One post in a list: a calendar entry, or a draft outside the calendar (``key`` is null). */
-export type PostKind = 'photo' | 'carousel' | 'reel';
+export type PostKind = 'photo' | 'carousel' | 'reel' | 'story';
 
 export interface PlanItem {
   key: string | null;
@@ -62,6 +62,7 @@ export interface JobRow extends JobBrief {
 }
 
 export interface PostDetail {
+  can_delete?: boolean;
   kind?: PostKind;
   video?: string | null;
   seconds?: number | null;

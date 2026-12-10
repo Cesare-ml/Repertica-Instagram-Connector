@@ -94,16 +94,24 @@ class NewPostMixin:
         image.save(out, 'JPEG', quality=90)
         return {'data': 'data:image/jpeg;base64,' + base64.b64encode(out.getvalue()).decode('ascii')}
 
-    def do_new_post_create(self, paths: list, caption: str, background: str = 'paper', cover: str | None = None,
-                           frame: str | None = None, when: str | None = None) -> dict:
+    def do_new_post_create(self, paths: list, caption: str = '', background: str = 'paper', cover: str | None = None,
+                           frame: str | None = None, when: str | None = None, story: bool = False) -> dict:
         """Make the draft. ``cover``: the picture the owner chose for a reel. ``frame``: a frame of the video, used
-        only to recognise the post in the app. ``when``: the date and time the owner wants, if already decided."""
+        only to recognise the post in the app. ``when``: the date and time the owner wants, if already decided.
+        ``story``: publish it as a story (one file, no text)."""
+        if story and isinstance(paths, list) and len(paths) > 1:
+            raise ValueError('Una storia è fatta di una sola foto o di un solo video')
         files = _files(paths)
         if when:
             planned = self.service._to_utc(when)       # refuse a bad date before making anything
             if planned < self._now() + timedelta(seconds=60):
                 raise ValueError('Scegli un orario nel futuro')
-        if files[0].suffix.lower() in VIDEO_SUFFIXES:
+        moving = files[0].suffix.lower() in VIDEO_SUFFIXES
+        if story:
+            made = self.service.create_story(files[0], background)
+            if moving and frame:
+                self._use_frame(made['id'], _picture(frame))
+        elif moving:
             made = self.service.create_reel(files[0], caption, cover=_picture(cover))
             if not cover and frame:
                 self._use_frame(made['id'], _picture(frame))

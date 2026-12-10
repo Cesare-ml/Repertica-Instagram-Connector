@@ -23,7 +23,7 @@ from .automation_store import AutomationStore
 from .automation_runner import AutomationRunner
 from .render import render_carousel,contact_sheet
 from .brand import brand_for
-from .media import (VIDEO_SUFFIXES, copy_with_index_first, fit_photos, hosted_files, is_video, kind_of,
+from .media import (VIDEO_SUFFIXES, copy_with_index_first, fit_photos, fit_story, hosted_files, is_video, kind_of,
                     placeholder_cover, probe_video, save_cover, video_problem)
 from .meta import MetaAPI,MetaError,MetaNetworkError,MetaPrePublishError
 from .r2 import R2Uploader,check_public_hosting
@@ -281,6 +281,29 @@ class Service:
                     'seconds':round(info['seconds'],1),'size':f'{info["width"]}x{info["height"]}','slides':[]}
         return self._create_draft(caption,build,'reel')
 
+    def create_story(self, source:Path, background:str='black') -> dict:
+        """A story from one photo or one short video. A story has no text and Instagram removes it after a day."""
+        source=Path(source)
+        moving=source.suffix.lower() in VIDEO_SUFFIXES
+        if moving:
+            info=probe_video(source)
+            problem=video_problem(info,story=True)
+            if problem:
+                raise ValueError(problem)
+        def build(folder):
+            picture=folder/'slide-01.jpg'
+            if not moving:
+                fit_story(source,picture,background)
+                return {'kind':'story','images':[str(picture.resolve())],'size':'1080x1920','slides':[]}
+            target=folder/f'video{source.suffix.lower()}'
+            copy_with_index_first(source,target)
+            placeholder_cover(picture,'Storia')
+            return {'kind':'story','video':str(target.resolve()),'images':[str(picture.resolve())],
+                    'seconds':round(info['seconds'],1),'size':f'{info["width"]}x{info["height"]}','slides':[]}
+        made=self._create_draft('',build,'storia')
+        self.store.tags_set(made['id'],{'title':'Storia'})
+        return made
+
     def _create_draft(self, caption:str, build, format_label:str) -> dict:
         draft_id=uuid.uuid4().hex[:16]
         folder=self.store.drafts_dir/draft_id
@@ -344,6 +367,9 @@ class Service:
                     f'La chiave {entry.key} è già usata dal post "{existing["folder"]}": rinumera la cartella']}); continue
             if existing:
                 state=self.store.record(existing['draft_id'])['publish_state']
+                if state=='deleted':
+                    results.append({**res,'status':'locked','draft_id':existing['draft_id'],
+                                    'issues':['L\'avevi eliminato: non lo rimetto']}); continue
                 if state!='draft':
                     results.append({**res,'status':'locked','draft_id':existing['draft_id'],
                                     'issues':[f'La sorgente è cambiata ma la bozza è in stato {state}: non reimportata']}); continue
@@ -400,7 +426,7 @@ class Service:
         if not 1<=len(images)<=20:
             blockers.append('servono da 1 a 20 immagini')
         needed=[*images,manifest.get('preview','')]
-        if kind_of(manifest)=='reel':
+        if kind_of(manifest)=='reel' or manifest.get('video'):
             needed.append(manifest.get('video',''))
         if any(not Path(p).is_file() for p in needed):
             blockers.append('file della bozza mancanti')
@@ -620,6 +646,8 @@ class Service:
         A post that is already in the queue is taken out of it first, but only when the caller says so
         (``cancel_queue``): the owner must know that editing a queued post stops it from going out.
         """
+        if kind_of(self.store.get(draft_id)['manifest'])=='story':
+            raise ValueError('Le storie non hanno una descrizione')
         caption=validate_caption(caption)
         if self.store.get(draft_id)['manifest'].get('caption')==caption:
             return {'draft_id':draft_id,'changed':False,'cancelled_job':None,'approval_withdrawn':False}
@@ -707,8 +735,8 @@ class Service:
     def bind_public_urls(self, draft_id: str, public_urls: list[str]):
         """Explicit staging step so URLs are included in human approval digest."""
         manifest = self.store.get(draft_id)['manifest']
-        if kind_of(manifest) == 'reel':
-            raise ValueError('Per i reel gli indirizzi li crea il programma: collega Cloudflare R2')
+        if kind_of(manifest) in ('reel', 'story'):
+            raise ValueError('Per reel e storie gli indirizzi li crea il programma: collega Cloudflare R2')
         images = manifest['images']
         if not isinstance(public_urls, list) or len(public_urls) != len(images):
             raise ValueError(f'Servono {len(images)} URL pubblici: uno per slide')
@@ -772,14 +800,14 @@ class Service:
     def upload_post(self, draft_id:str, manifest:dict) -> list[str]:
         """Put the post's files on the public hosting; their addresses in the order Instagram needs them."""
         uploader=self.r2_factory(self.settings)
-        reel=kind_of(manifest)=='reel'
+        kind=kind_of(manifest)
         urls=[]
         for number,file in enumerate(hosted_files(manifest),1):
             path=Path(file)
             if is_video(path.name):
                 urls.append(uploader.upload_video(path,f'instagram/drafts/{draft_id}/video{path.suffix.lower()}'))
             else:
-                name='cover.jpg' if reel else f'slide-{number:02d}.jpg'
+                name={'reel':'cover.jpg','story':'story.jpg'}.get(kind,f'slide-{number:02d}.jpg')
                 urls.append(uploader.upload(path,f'instagram/drafts/{draft_id}/{name}'))
         return urls
 
@@ -787,6 +815,8 @@ class Service:
     def _send_to_instagram(api, manifest:dict, urls:list[str], user_tags:list[dict]) -> str:
         kind,caption=kind_of(manifest),manifest['caption']
         tags={'user_tags':user_tags} if user_tags else {}
+        if kind=='story':
+            return api.publish_story(urls[0],video=is_video(urls[0]))
         if kind=='reel':
             return api.publish_reel(urls[0],caption,cover_url=urls[1] if len(urls)>1 else None)
         if kind=='photo':
@@ -874,6 +904,19 @@ class Service:
                 'message':('Non sono riuscito a passarlo al cloud'+(f' ({problem})' if problem else '')+
                            ". Resta in coda e il PC riprova ogni 5 minuti; se non vuoi più che esca, premi «Annulla l'invio».")}
 
+    def delete_post(self, draft_id:str) -> dict:
+        """The owner threw away a post that has not gone out. A queued one leaves the queue first (the cloud's
+        copy included: if the cloud cannot be told, nothing is deleted)."""
+        if self.store.record(draft_id)['publish_state']!='draft':
+            raise ValueError('Si possono eliminare solo i post che non sono ancora usciti')
+        waiting=self.store.active_job(draft_id)
+        if waiting:
+            if waiting['status']=='running':
+                raise ValueError('Il post è in invio in questo momento')
+            self._cancel_job(waiting['id'])
+        self.store.delete_draft(draft_id)
+        return {'draft_id':draft_id,'deleted':True}
+
     def list_scheduled(self, status:str|list|None=None, limit:int=50) -> list[dict]:
         """Compact job rows, jobs still to run first (soonest first), then the history.
 
@@ -954,10 +997,22 @@ class Service:
         return {'draft_id':draft,'tags':self.store.tags_get(draft)}
 
     # --- performance ----------------------------------------------------------------
+    def measurable_posts(self) -> list[dict]:
+        """The published posts that have numbers and comments over time: everything except stories."""
+        found=[]
+        for record in self.store.published_posts():
+            try:
+                if kind_of(self.store.get(record['id'])['manifest'])=='story':
+                    continue
+            except (OSError,ValueError):
+                pass
+            found.append(record)
+        return found
+
     def _published_inputs(self) -> list[dict]:
         keys={row['draft_id']:row['entry_key'] for row in self.store.plan_list()}
         posts=[]
-        for record in self.store.published_posts():
+        for record in self.measurable_posts():
             manifest=self.store.get(record['id'])['manifest']
             tags=self.store.tags_get(record['id'])
             images=manifest.get('images') or []

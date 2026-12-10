@@ -27,7 +27,7 @@ CONFIG_FILE = 'cloud.json'
 STATE_FILE = 'cloud-state.json'
 LOCK_FILE = 'cloud-lock.db'
 PROTOCOL = 1
-OUTDATED = ('Per pubblicare foto singole e reel a computer spento il cloud va aggiornato: apri Collegamenti e premi '
+OUTDATED = ('Per pubblicare foto singole, reel e storie a computer spento il cloud va aggiornato: apri Collegamenti e premi '
             '«Aggiorna il cloud».')
 BATCH = 20                      # the Worker accepts at most this many posts per request (free plan limits)
 MAX_AUTOMATIONS = 10            # switched on or paused: what one run of the free plan can look after
@@ -404,7 +404,7 @@ class CloudLink:
         told: dict = state.get('media_told') or {}
         drafts: dict[str, str] = {}
         news: list[dict] = []
-        for post in store.published_posts():
+        for post in self.service.measurable_posts():
             drafts[post['media_id']] = post['id']
             done = max((s['milestone'] for s in store.snapshots(post['id'])), default=0)
             if post['media_id'] not in told:

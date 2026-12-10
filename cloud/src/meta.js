@@ -112,11 +112,16 @@ export function metaClient(env, { fetcher = fetch, sleep = (s) => new Promise((r
   /**
    * Builds the private containers and returns the id to publish. Throws PrePublishError: safe to retry.
    * One picture is a photo post, several are a carousel; a video (with an optional cover after it) is a reel.
+   * A single file with no text is a story: every other kind of post has a description.
    */
   async function preparePost(urls, caption, userTags = []) {
     try {
       await checkIdentity();
       if (!Array.isArray(urls) || urls.length < 1 || urls.length > 20) throw new MetaError('Un post richiede da 1 a 20 file');
+      if (caption === '' && urls.length === 1) {
+        const moving = isVideo(urls[0]);
+        return await create({ media_type: 'STORIES', [moving ? 'video_url' : 'image_url']: urls[0] }, moving ? REEL_WAITS : undefined);
+      }
       if (isVideo(urls[0])) {
         const reel = { media_type: 'REELS', video_url: urls[0], caption, share_to_feed: 'true' };
         if (urls[1]) reel.cover_url = urls[1];

@@ -66,6 +66,14 @@ Il pulsante **Nuovo post** in alto a sinistra. Scegli da 1 a 20 foto (JPG, PNG, 
 - **Reel:** il video non viene ricompresso. Come copertina puoi usare un momento del video o un'immagine; se non scegli, la decide Instagram. Il reel compare anche nella griglia del profilo.
 - **Cloud:** un cloud attivato prima della 0.15.0 va aggiornato (Collegamenti → **Aggiorna il cloud**) per pubblicare foto singole e reel; fino ad allora l'app li trattiene e lo dice. I caroselli continuano a uscire.
 
+### Storie (v0.16.0)
+
+In **Nuovo post**, quando scegli una sola foto o un solo video, puoi scegliere **Storia**. La foto va intera su uno schermo di telefono (con lo sfondo del colore che scegli); il video dura da 3 a 60 secondi e pesa al massimo 100 MB. Una storia non ha descrizione e Instagram la toglie dopo 24 ore. Con l'API non si possono aggiungere adesivi, link, sondaggi o musica. Le storie non compaiono nella griglia del profilo né nelle statistiche. Per pubblicarle a computer spento il cloud va aggiornato.
+
+### Eliminare un post (v0.16.0)
+
+In fondo alla scheda di un post non ancora uscito: **Elimina post**. Sparisce dal programma e dalla coda (e dal cloud), su Instagram non succede nulla. I file restano sul disco, e rileggere la cartella del calendario non lo fa ricomparire. Quelli già pubblicati non si eliminano da qui.
+
 ### Copia di sicurezza (v0.15.0)
 
 In **Impostazioni**. Una volta al giorno il controllo periodico copia post, immagini, video, approvazioni e cronologia in un'altra cartella (di base accanto a quella dei dati: meglio sceglierne una su un altro disco o in un cloud). **Chiavi e token non vengono copiati.** Tiene le ultime 14 versioni dell'archivio. «Ripristina da una copia» riporta tutto com'era: nessun post resta in coda (potrebbe essere già uscito), e su un altro computer vanno riapprovati.

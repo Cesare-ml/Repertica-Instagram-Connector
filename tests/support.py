@@ -77,6 +77,9 @@ def meta_factory(outcomes=None, posted=None, world=None):
         def publish_photo(self, url, caption, user_tags=None):
             return self.publish_carousel([url], caption)
 
+        def publish_story(self, url, video=False):
+            return self.publish_carousel([url], '')
+
         def publish_reel(self, video_url, caption, cover_url=None):
             return self.publish_carousel([video_url] + ([cover_url] if cover_url else []), caption)
 

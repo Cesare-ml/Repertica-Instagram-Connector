@@ -27,7 +27,7 @@ import { IconComponent, StateChipComponent } from './ui';
     <div class="detail-top">
       <section class="viewer" tabindex="0" (keydown.arrowLeft)="step(-1)" (keydown.arrowRight)="step(1)" aria-label="Slide del carosello">
         <div class="slide-frame">
-          @if (d.kind === 'reel' && d.video) {
+          @if (d.video) {
             <video class="slide reel-video" [src]="store.fileUrl(d.video)" [poster]="store.fileUrl(d.slides[0])" controls preload="metadata"></video>
           } @else if (d.slides.length) {
             <img class="slide" [src]="store.fileUrl(d.slides[slide()])" [alt]="'Slide ' + (slide() + 1)" />
@@ -51,6 +51,12 @@ import { IconComponent, StateChipComponent } from './ui';
         }
       </section>
 
+      @if (d.kind === 'story') {
+        <section class="caption-box">
+          <h3>Storia</h3>
+          <p>Esce come storia: sta online 24 ore e non ha una descrizione.</p>
+        </section>
+      } @else {
       <section class="caption-box">
         <div class="section-head">
           <h3>Descrizione</h3>
@@ -83,6 +89,7 @@ import { IconComponent, StateChipComponent } from './ui';
           </details>
         }
       </section>
+      }
     </div>
 
     @if (d.notes) {
@@ -130,7 +137,7 @@ import { IconComponent, StateChipComponent } from './ui';
           <p class="muted small">Correggi la descrizione (o i file) e il post tornerà approvabile.</p>
         }
         @case ('to_approve') {
-          <p>Approvando confermi di aver guardato {{ what(d) }} e letto la descrizione <b>così com'è ora</b>. Se cambi qualcosa dopo, l'approvazione si ritira.</p>
+          <p>Approvando confermi di aver guardato {{ what(d) }}@if (d.kind !== 'story') { e letto la descrizione <b>così com'è ora</b>}. Se cambi qualcosa dopo, l'approvazione si ritira.</p>
           @if (d.key) {
             <label class="check"><input type="checkbox" [ngModel]="fixedDate()" (ngModelChange)="fixedDate.set($event)" /> Mantieni la data indicata (per esempio Natale)</label>
             <p class="muted small">{{ fixedDate() ? 'Il post resta nella data indicata sopra.' : 'Il post andrà nel primo orario libero dopo quelli già in coda.' }}</p>
@@ -184,6 +191,12 @@ import { IconComponent, StateChipComponent } from './ui';
             <li><b>{{ jobWhen(job.publish_at_local) }}</b> · {{ jobLabel(job.status) }}@if (job.last_error) { <span class="muted"> — {{ job.last_error }}</span> }</li>
           }
         </ul>
+      </section>
+    }
+
+    @if (d.can_delete) {
+      <section class="block">
+        <div><button class="btn danger" (click)="store.deletePost()" [disabled]="store.working()">Elimina post</button></div>
       </section>
     }
 

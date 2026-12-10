@@ -71,6 +71,7 @@ import { IconComponent, StateChipComponent } from './ui';
     <div class="what"><strong>{{ item.title }}</strong><span class="muted">{{ item.excerpt }}</span></div>
     <div class="flags">
       @if (item.kind === 'reel') { <span class="flag" title="Reel (video)"><ri-icon name="play" [size]="15" /></span> }
+      @if (item.kind === 'story') { <span class="flag" title="Storia"><ri-icon name="story" [size]="15" /></span> }
       @if (item.has_notes) { <span class="flag warn" title="Ha una nota da leggere prima di pubblicare"><ri-icon name="note" [size]="15" /></span> }
       @if (item.edited) { <span class="flag" title="Descrizione modificata da te"><ri-icon name="edit" [size]="15" /></span> }
     </div>

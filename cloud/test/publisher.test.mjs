@@ -180,7 +180,25 @@ test('a video is published as a reel, with its cover', async () => {
 test('the cloud says it can publish photos and reels, and refuses a video among pictures', async () => {
   const env = environment();
   const answer = await sync(env, { jobs: [], keep: [] }, 900);
-  assert.deepEqual(answer.features, ['photo', 'reel']);
+  assert.deepEqual(answer.features, ['photo', 'reel', 'story']);
   const mixed = post('x', 1000, { urls: ['https://img.example/v.mp4', 'https://img.example/1.jpg', 'https://img.example/2.jpg'] });
   await assert.rejects(sync(env, { jobs: [mixed], keep: ['x'] }, 900), /Post non valido/);
+});
+
+test('a file with no text is published as a story, picture or video, and its numbers are not read', async () => {
+  for (const [url, field] of [['https://img.example/story.jpg', 'image_url'], ['https://img.example/video.mp4', 'video_url']]) {
+    const env = environment();
+    const instagram = fakeInstagram();
+    await sync(env, { jobs: [post('s', 1000, { caption: '', urls: [url] })], keep: ['s'] }, 900);
+    const results = await runDue(env, { ...instagram, now: () => 1001 });
+    assert.equal(results[0].status, 'published');
+    const created = instagram.world.calls.filter((c) => c.path === '1789/media');
+    assert.deepEqual(created.map((c) => c.params), [{ media_type: 'STORIES', [field]: url }]);
+    assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM media').get().n, 0);
+  }
+});
+
+test('only a story may come without text', async () => {
+  const env = environment();
+  await assert.rejects(sync(env, { jobs: [post('x', 1000, { caption: '' })], keep: ['x'] }, 900), /Post non valido/);
 });

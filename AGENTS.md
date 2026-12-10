@@ -41,3 +41,5 @@ Releases: pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`, which bui
 Posts made in the app: `create_post` / `create_reel` (bridge `new_post_*`, `gui_new_post.py`) only make drafts; approval stays the owner's. A reel is `manifest.kind == 'reel'` with the video inside the draft folder; its bytes are part of the approval digest. Never change how the digest of an existing carousel is computed: it would void every approval already given. The cloud receives photos and reels only if it lists them in `features`.
 
 Backup (`backup.py`): never add `.env`, `account.env`, `cloud.json` or anything holding a key to what is copied. `backup_restore` is the owner's button: never call it.
+
+Stories are `manifest.kind == 'story'`: one file and an empty caption. In the cloud's queue an empty caption is what marks a story, so nothing else may be queued without one. Deleting a post (`delete_post`) is the owner's button: never call it yourself.

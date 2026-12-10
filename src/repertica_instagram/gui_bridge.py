@@ -271,6 +271,7 @@ class Bridge(AutomationsMixin, ResultsMixin, SetupMixin, NewPostMixin, ArchiveMi
             'can_edit': editable, 'can_move': bool(key) and record['publish_state'] == 'draft' and in_future,
             'can_set_date': record['publish_state'] == 'draft' and not (job and job['status'] == 'running'),
             'can_approve': state == 'to_approve' and digest is not None,
+            'can_delete': record['publish_state'] == 'draft' and not (job and job['status'] == 'running'),
             # Not offered while it is already going out: queued for a moment that has come.
             'can_publish_now': (record['publish_state'] == 'draft' and digest is not None and state != 'blocked'
                                 and not (job and (job['status'] == 'running'
@@ -392,6 +393,10 @@ class Bridge(AutomationsMixin, ResultsMixin, SetupMixin, NewPostMixin, ArchiveMi
     def do_publish_now(self, draft_id: str, seen_digest: str) -> dict:
         """The owner pressed "Pubblica subito" and confirmed, for exactly the content the screen showed."""
         return self.service.publish_now(draft_id, seen_digest, now=self._now())
+
+    def do_delete_post(self, draft_id: str) -> dict:
+        """The owner pressed "Elimina" and confirmed."""
+        return self.service.delete_post(draft_id)
 
     def do_cancel_job(self, job_id: str) -> dict:
         return self.service.cancel_scheduled(job_id)
