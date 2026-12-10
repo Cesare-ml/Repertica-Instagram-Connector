@@ -1,0 +1,6 @@
+{
+  "name": "repertica-instagram-cloud",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/" }
+}

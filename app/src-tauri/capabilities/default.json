@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The main window talks to the engine and may ask the owner to pick a folder.",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-save"]
+}

@@ -1,0 +1,30 @@
+{
+  "caption": "L'arte merita spazio. Con Repertica Auctions ogni artista può proporre le proprie aste indipendenti. Scopri il progetto su auctions.repertica.com.\n\n#Repertica #ArteIndipendente #ArtistiEmergenti",
+  "palette": "editorial",
+  "size": "portrait",
+  "slides": [
+    {
+      "layout": "cover",
+      "eyebrow": "Presentiamo Repertica Auctions",
+      "title": "La tua arte. Le tue regole.",
+      "body": "Uno spazio per dare visibilità alle opere degli artisti indipendenti."
+    },
+    {
+      "layout": "content",
+      "eyebrow": "01 / Per gli artisti",
+      "title": "Organizza un'asta indipendente.",
+      "body": "Presenta l'opera, racconta il tuo processo e coinvolgi chi desidera collezionarla. Le condizioni e le funzionalità disponibili possono evolvere nel tempo."
+    },
+    {
+      "layout": "quote",
+      "title": "Ogni opera merita di essere scoperta.",
+      "body": "Più spazio alle persone, alle storie e alla ricerca artistica."
+    },
+    {
+      "layout": "cta",
+      "eyebrow": "Scopri la piattaforma",
+      "title": "Inizia da Repertica Auctions.",
+      "body": "auctions.repertica.com"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+name: Release
+
+# Pushing a tag like v1.2.3 builds the installers for Windows and Mac and publishes them as a GitHub release;
+# the installed apps see it and offer the update. "Run workflow" by hand builds them without publishing anything.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows-x64
+          - os: macos-latest
+            label: macos-arm64
+          - os: macos-15-intel
+            label: macos-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The tag must be the version of the app
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python tools/release_asset.py check "$GITHUB_REF_NAME"
+      - name: Pack the engine (users need no Python)
+        run: |
+          python -m pip install . "pyinstaller>=6.10,<7"
+          python tools/build_engine.py
+          python tools/release_asset.py smoke
+      - name: Build the installer
+        working-directory: app
+        run: |
+          npm ci
+          npm run test:unit
+          npm run tauri:build -- --config src-tauri/tauri.bundle.conf.json
+      - name: Give the installer its release name
+        run: python tools/release_asset.py collect ${{ matrix.label }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.label }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "Repertica Instagram ${GITHUB_REF_NAME#v}"

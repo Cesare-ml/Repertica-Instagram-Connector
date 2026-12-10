@@ -1,0 +1,15 @@
+name = "repertica-instagram"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[triggers]
+crons = ["* * * * *"]
+
+# The database made for this program only. The activation finds it by name in your own Cloudflare (or creates it)
+# and writes the real id into a local copy of this file, which stays on your computer.
+[[d1_databases]]
+binding = "DB"
+database_name = "repertica-instagram"
+database_id = "00000000-0000-0000-0000-000000000000"
