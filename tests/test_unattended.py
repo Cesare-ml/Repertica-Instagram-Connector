@@ -1,6 +1,7 @@
 """The scheduled runner: stale posts, retries, uncertain outcomes, token and hosting checks."""
 import json
 import os
+import sys
 import tempfile
 import unittest
 from dataclasses import replace
@@ -141,7 +142,8 @@ class TestRunDue(unittest.TestCase):
         service.store.schedule(draft, (datetime.now(timezone.utc) + timedelta(days=1)).isoformat())
         report = service.readiness()
         self.assertFalse(report['ready_for_scheduled_posts'])
-        self.assertIn('install-windows-task', [c for c in report['checks'] if c['id'] == 'scheduler'][0]['action'])
+        installer = 'install-mac-agent' if sys.platform == 'darwin' else 'install-windows-task'
+        self.assertIn(installer, [c for c in report['checks'] if c['id'] == 'scheduler'][0]['action'])
 
     def test_old_databases_are_migrated_in_place(self):
         import sqlite3
