@@ -37,3 +37,7 @@ Cloud publishing: `cloud/` is a Cloudflare Worker with a D1 database that publis
 More accounts: the account in `.env` is the main one; each other lives in `<data folder>/accounts/<name>/` (`accounts.py`). `add-account` is human-only: never run it, never read or print an `account.env`. Never borrow one account's id or token for another, never move posts between accounts by hand, and make sure which account you are on before importing or scheduling anything.
 
 Releases: pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`, which builds the installers for Windows and Mac and publishes a GitHub release that **every installed app will offer as an update**. Push a tag only when the owner asks, on a commit of `main` whose tests pass, with the version bumped everywhere (`tests/test_release.py` checks it). Never publish a test build, never replace the files of a published release.
+
+Posts made in the app: `create_post` / `create_reel` (bridge `new_post_*`, `gui_new_post.py`) only make drafts; approval stays the owner's. A reel is `manifest.kind == 'reel'` with the video inside the draft folder; its bytes are part of the approval digest. Never change how the digest of an existing carousel is computed: it would void every approval already given. The cloud receives photos and reels only if it lists them in `features`.
+
+Backup (`backup.py`): never add `.env`, `account.env`, `cloud.json` or anything holding a key to what is copied. `backup_restore` is the owner's button: never call it.

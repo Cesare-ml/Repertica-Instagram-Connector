@@ -20,6 +20,8 @@ const ICONS: Record<string, string> = {
   down: 'M6 9l6 6 6-6',
   folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   send: 'M22 2L11 13 M22 2l-7 20-4-9-9-4z',
+  plus: 'M12 5v14 M5 12h14',
+  play: 'M8 5l11 7-11 7z',
   note: 'M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6 M9 16h6',
   download: 'M12 3v12 M7 10l5 5 5-5 M4 21h16',
   lock: 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',

@@ -18,7 +18,7 @@ from .service import select_entries, summarize_schedule
 from .settings import Settings
 from .mcp import serve, TOOLS, HUMAN_ONLY
 from .cloud_setup import switch_off, switch_on
-from . import accounts, paths
+from . import accounts, backup, paths
 from .analytics import format_balance, format_report
 from .notify import notifier_from_env
 from .overview import overview, format_overview
@@ -382,6 +382,8 @@ def main(argv=None):
                     finally:                        # whatever happens to one account, the others get their turn
                         if not service.settings.account:
                             accounts.run_others(service)
+                    if not service.settings.account:
+                        backup.run_if_due(service.settings.data_dir)    # the daily copy, after the publishing
             except Exception as exc:                # no window to show it in: leave a line in the log
                 service.log_failure(exc)
                 raise

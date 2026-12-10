@@ -860,12 +860,12 @@ class TestBigCalendar(unittest.TestCase):
         self.addCleanup(lambda: __import__('shutil').rmtree(root, ignore_errors=True))
         make_post(root / 'G01_2099-06-01', '1_mattina_ok', caption='Tutto a posto\n\n#a')
         make_post(root / 'G01_2099-06-01', '2_pranzo_bloccato', caption='Offerte da [FINAL] euro\n\n#b')
-        make_post(root / 'G01_2099-06-01', '3_sera_rotto', slides=1, caption='Una sola slide\n\n#c')
+        make_post(root / 'G01_2099-06-01', '3_sera_rotto', slides=0, caption='Nessuna slide\n\n#c')
         (root / 'CALENDARIO.csv').write_text(
             'giorno;data;ora;formato;titolo;slide;cartella\n'
             '1;2099-06-01;09:00;ask;"Ok";3;G01_2099-06-01/1_mattina_ok\n'
             '1;2099-06-01;13:00;tag;"Bloccato";3;G01_2099-06-01/2_pranzo_bloccato\n'
-            '1;2099-06-01;19:00;pov;"Rotto";1;G01_2099-06-01/3_sera_rotto\n', encoding='utf-8')
+            '1;2099-06-01;19:00;pov;"Rotto";0;G01_2099-06-01/3_sera_rotto\n', encoding='utf-8')
         summary = summarize_import(self.service.import_calendar(root, 'calendario'))
         self.assertEqual((summary['total'], summary['counts']), (3, {'imported': 2, 'invalid': 1}))
         flagged = {item['key']: item for item in summary['notable']}

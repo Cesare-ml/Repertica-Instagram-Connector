@@ -29,9 +29,9 @@ class TestSlideImport(unittest.TestCase):
             Image.new('RGB', (400, 500)).save(folder / '02.jpg')
             with self.assertRaisesRegex(ValueError, 'due volte'):
                 find_slides(folder)
-            single = make_post(d, '02_y', slides=1)
-            with self.assertRaisesRegex(ValueError, 'da 2 a 20'):
-                find_slides(single)
+            self.assertEqual(len(find_slides(make_post(d, '02_y', slides=1))), 1)     # a photo post
+            with self.assertRaisesRegex(ValueError, 'da 1 a 20'):
+                find_slides(make_post(d, '03_z', slides=0))
 
     def test_transparency_is_flattened_and_size_kept(self):
         with tempfile.TemporaryDirectory() as d:

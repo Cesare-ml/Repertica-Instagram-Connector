@@ -58,6 +58,22 @@ Per toglierla: *Impostazioni → App → Repertica Instagram → Disinstalla*. N
 
 Scrivi un commento (o premi **Mostra i commenti** su un tuo post e cliccane uno), scegli formato (panoramico 1200×400, quadrato, post 4:5, story 9:16), colore, grandezza del testo, righe e come mostrare il nome (oscurato in parte, intero, anonimo), eventualmente una foto profilo, poi **Salva PNG**. Spuntando più commenti ne salvi uno per immagine in una cartella. Lo sfondo attorno alla scheda è trasparente. I commenti letti da Instagram non vengono conservati. L'app ricorda l'ultimo aspetto usato.
 
+### Nuovo post (v0.15.0)
+
+Il pulsante **Nuovo post** in alto a sinistra. Scegli da 1 a 20 foto (JPG, PNG, WebP) oppure un video (MP4 o MOV, da 3 secondi a 15 minuti, fino a 300 MB, largo al massimo 1920 punti), scrivi la descrizione, scegli quando esce. Nasce una bozza **da approvare** come le altre: non pubblica nulla.
+
+- **Foto:** non vengono mai ritagliate. Il post prende la forma della prima foto (entro i limiti di Instagram, tra 4:5 e 1,91:1); le altre ci stanno intere, con lo spazio che resta color crema, bianco o nero.
+- **Reel:** il video non viene ricompresso. Come copertina puoi usare un momento del video o un'immagine; se non scegli, la decide Instagram. Il reel compare anche nella griglia del profilo.
+- **Cloud:** un cloud attivato prima della 0.15.0 va aggiornato (Collegamenti → **Aggiorna il cloud**) per pubblicare foto singole e reel; fino ad allora l'app li trattiene e lo dice. I caroselli continuano a uscire.
+
+### Copia di sicurezza (v0.15.0)
+
+In **Impostazioni**. Una volta al giorno il controllo periodico copia post, immagini, video, approvazioni e cronologia in un'altra cartella (di base accanto a quella dei dati: meglio sceglierne una su un altro disco o in un cloud). **Chiavi e token non vengono copiati.** Tiene le ultime 14 versioni dell'archivio. «Ripristina da una copia» riporta tutto com'era: nessun post resta in coda (potrebbe essere già uscito), e su un altro computer vanno riapprovati.
+
+### Il tuo marchio (v0.15.0)
+
+In **Impostazioni**: nome e logo che compaiono sulle slide con testo disegnate dal programma. Senza scelta compare il tuo @nome. Foto e video tuoi non vengono mai marcati.
+
 ## Che cosa succede quando…
 
 | Fai | Effetto |

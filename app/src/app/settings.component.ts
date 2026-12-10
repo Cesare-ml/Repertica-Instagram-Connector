@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { BackupCardComponent } from './backup-card.component';
+import { BrandCardComponent } from './brand-card.component';
 import { Store } from './store.service';
 import { IconComponent } from './ui';
 
@@ -6,13 +8,13 @@ import { IconComponent } from './ui';
 @Component({
   selector: 'ri-settings',
   standalone: true,
-  imports: [IconComponent],
+  imports: [IconComponent, BackupCardComponent, BrandCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <section class="page" [class.setup]="setup()">
   <header class="page-head">
     <h1>{{ setup() ? 'Manca il motore' : 'Impostazioni' }}</h1>
-    @if (!setup()) { <p class="muted">Cartelle e collegamenti. Di norma non serve toccare nulla.</p> }
+    @if (!setup()) { <p class="muted">Copia di sicurezza, il tuo marchio, cartelle e collegamenti.</p> }
   </header>
 
   @if (setup()) {
@@ -25,6 +27,9 @@ import { IconComponent } from './ui';
       </div>
     </div>
   } @else {
+    <ri-backup-card />
+    <ri-brand-card />
+
     <div class="card">
       <h2>Motore</h2>
       <dl class="facts">

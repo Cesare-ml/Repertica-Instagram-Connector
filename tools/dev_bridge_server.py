@@ -24,7 +24,7 @@ from repertica_instagram.service import Service          # noqa: E402
 PORT = 4777
 ORIGINS = {'http://127.0.0.1:4210', 'http://localhost:4210'}
 LOCK = threading.Lock()      # one request at a time, like the real bridge
-TYPES = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png'}
+TYPES = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4', '.mov': 'video/quicktime'}
 
 
 def make_handler(bridge: Bridge, base: Path):
@@ -68,7 +68,21 @@ def make_handler(bridge: Bridge, base: Path):
             wanted = Path(parse_qs(url.query).get('path', [''])[0]).resolve()
             if base not in wanted.parents or wanted.suffix.lower() not in TYPES or not wanted.is_file():
                 return self._send(404, b'', 'text/plain')
-            self._send(200, wanted.read_bytes(), TYPES[wanted.suffix.lower()])
+            data, kind = wanted.read_bytes(), TYPES[wanted.suffix.lower()]
+            asked = self.headers.get('Range', '')
+            if not asked.startswith('bytes='):
+                return self._send(200, data, kind)
+            first, _, last = asked[6:].partition('-')
+            start = int(first or 0)
+            end = min(int(last) if last else len(data) - 1, len(data) - 1)
+            self.send_response(206)
+            self._cors()
+            self.send_header('Content-Type', kind)
+            self.send_header('Content-Range', f'bytes {start}-{end}/{len(data)}')
+            self.send_header('Accept-Ranges', 'bytes')
+            self.send_header('Content-Length', str(end - start + 1))
+            self.end_headers()
+            self.wfile.write(data[start:end + 1])
 
         def log_message(self, *args):
             pass

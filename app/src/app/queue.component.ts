@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { plural, whenText } from './format';
+import { plural, whenText, postCode } from './format';
 import type { PlanItem, QueueJob } from './models';
 import { Store } from './store.service';
 import { IconComponent, StateChipComponent } from './ui';
@@ -35,7 +35,7 @@ const JOB_LABELS: Record<string, string> = {
       <p>Per questi post la data è cambiata ma l'invio in coda ha ancora la vecchia. Finché non li riallinei usciranno all'orario vecchio.</p>
       <ul class="plain-list">
         @for (item of misaligned(); track item.draft_id) {
-          <li><b>{{ item.key }}</b> {{ item.title }} <span class="muted">→ {{ when(item) }}</span></li>
+          <li><b>{{ code(item.key) }}</b> {{ item.title }} <span class="muted">→ {{ when(item) }}</span></li>
         }
       </ul>
       <div class="actions"><button class="btn primary" (click)="realign()" [disabled]="store.working()">Riallinea la coda</button></div>
@@ -48,7 +48,7 @@ const JOB_LABELS: Record<string, string> = {
       <p class="muted">Sono approvati ma non usciranno finché non li metti in coda.</p>
       <ul class="plain-list">
         @for (item of waiting(); track item.draft_id) {
-          <li><b>{{ item.key }}</b> {{ item.title }} <span class="muted">· {{ when(item) }}</span>
+          <li><b>{{ code(item.key) }}</b> {{ item.title }} <span class="muted">· {{ when(item) }}</span>
             <button class="btn small" (click)="store.queuePost(item.key!)" [disabled]="store.working()">Metti in coda</button></li>
         }
       </ul>
@@ -63,11 +63,11 @@ const JOB_LABELS: Record<string, string> = {
         @for (job of upcoming(); track job.id) {
           <li class="job">
             <img class="thumb small" [src]="store.fileUrl(job.thumb)" alt="" loading="lazy" />
-            <div class="when"><b>{{ jobTime(job) }}</b><span>{{ job.key }}</span></div>
+            <div class="when"><b>{{ jobTime(job) }}</b><span>{{ code(job.key) }}</span></div>
             <div class="what"><strong>{{ job.title }}</strong><span class="muted">{{ jobDay(job) }}</span></div>
             <ri-state [state]="job.state ?? 'scheduled'" />
             <button class="btn small" (click)="store.open(job.key ?? job.draft_id); store.view.set('schedule')">Apri</button>
-            <button class="btn small danger" (click)="store.cancelJob(job.id, job.key ?? job.title)" [disabled]="store.working()">Annulla</button>
+            <button class="btn small danger" (click)="store.cancelJob(job.id, code(job.key, job.title))" [disabled]="store.working()">Annulla</button>
           </li>
         }
       </ul>
@@ -83,7 +83,7 @@ const JOB_LABELS: Record<string, string> = {
         @for (job of history(); track job.id) {
           <li class="job">
             <img class="thumb small" [src]="store.fileUrl(job.thumb)" alt="" loading="lazy" />
-            <div class="when"><b>{{ jobTime(job) }}</b><span>{{ job.key }}</span></div>
+            <div class="when"><b>{{ jobTime(job) }}</b><span>{{ code(job.key) }}</span></div>
             <div class="what"><strong>{{ job.title }}</strong><span class="muted">{{ jobDay(job) }}@if (job.last_error) { · {{ job.last_error }} }</span></div>
             <span class="chip" [class]="'tone-' + jobTone(job.status)">{{ label(job.status) }}</span>
           </li>
@@ -94,6 +94,7 @@ const JOB_LABELS: Record<string, string> = {
 </section>`,
 })
 export class QueueComponent {
+  protected readonly code = postCode;
   protected readonly store = inject(Store);
   protected readonly plural = plural;
 

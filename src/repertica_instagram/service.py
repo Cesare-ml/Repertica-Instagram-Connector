@@ -22,6 +22,9 @@ from .store import Store,utc_now
 from .automation_store import AutomationStore
 from .automation_runner import AutomationRunner
 from .render import render_carousel,contact_sheet
+from .brand import brand_for
+from .media import (VIDEO_SUFFIXES, copy_with_index_first, fit_photos, hosted_files, is_video, kind_of,
+                    placeholder_cover, probe_video, save_cover, video_problem)
 from .meta import MetaAPI,MetaError,MetaNetworkError,MetaPrePublishError
 from .r2 import R2Uploader,check_public_hosting
 from .importer import (scan_calendar,convert_slides,source_digest,local_instant,parse_hhmm,
@@ -188,8 +191,8 @@ class Service:
         draft_id=uuid.uuid4().hex[:16]
         folder=self.store.drafts_dir/draft_id
         try:
-            images,preview=render_carousel(slides,folder,palette=palette,size=size,
-                                            logo_path=self.settings.logo_path or None)
+            look=brand_for(self.settings)
+            images,preview=render_carousel(slides,folder,palette=palette,size=size,logo_path=look['logo'],brand=look)
             manifest={
                 'id':draft_id,'created_at':utc_now(),'caption':caption,
                 'palette':palette,'size':size,'slides':slides,
@@ -245,6 +248,58 @@ class Service:
         return self.import_carousel(entry.slides,entry.caption,entry.notes,
                                     {'folder':entry.name,'source_digest':source_digest(entry.slides,entry.caption,entry.notes,entry.user_tags)},
                                     entry.user_tags)
+
+    # --- posts made in the app ------------------------------------------------------
+    def create_post(self, photos:list[Path], caption:str, background:str='paper') -> dict:
+        """A draft from the owner's photos: one is a photo post, more are a carousel. Photos are never cropped."""
+        caption=validate_caption(caption)
+        def build(folder):
+            images,(width,height)=fit_photos([Path(p) for p in photos],folder,background)
+            return {'images':images,'size':f'{width}x{height}',
+                    'slides':[{'layout':'imported','source_file':Path(p).name} for p in photos]}
+        return self._create_draft(caption,build,'foto' if len(photos)==1 else 'carosello')
+
+    def create_reel(self, video:Path, caption:str, cover:bytes|None=None) -> dict:
+        """A draft from a video. ``cover``: the picture the owner chose; without it Instagram takes a frame."""
+        caption=validate_caption(caption)
+        video=Path(video)
+        if video.suffix.lower() not in VIDEO_SUFFIXES:
+            raise ValueError('Per un reel scegli un video MP4 o MOV')
+        info=probe_video(video)
+        problem=video_problem(info)
+        if problem:
+            raise ValueError(problem)
+        def build(folder):
+            target=folder/f'video{video.suffix.lower()}'
+            copy_with_index_first(video,target)
+            picture=folder/'slide-01.jpg'
+            if cover:
+                save_cover(cover,picture)
+            else:
+                placeholder_cover(picture,caption.split('\n',1)[0][:60])
+            return {'kind':'reel','video':str(target.resolve()),'cover_chosen':bool(cover),'images':[str(picture.resolve())],
+                    'seconds':round(info['seconds'],1),'size':f'{info["width"]}x{info["height"]}','slides':[]}
+        return self._create_draft(caption,build,'reel')
+
+    def _create_draft(self, caption:str, build, format_label:str) -> dict:
+        draft_id=uuid.uuid4().hex[:16]
+        folder=self.store.drafts_dir/draft_id
+        try:
+            folder.mkdir(parents=True,exist_ok=True)
+            parts=build(folder)
+            thumbs=[]
+            for image in parts['images']:
+                with Image.open(image) as opened:
+                    thumb=opened.convert('RGB'); thumb.thumbnail((320,400),Image.Resampling.LANCZOS)
+                    thumbs.append(thumb)
+            manifest={'id':draft_id,'created_at':utc_now(),'caption':caption,'palette':None,**parts,
+                      'preview':contact_sheet(thumbs,folder),'notes':'','source':{'made_in_app':True}}
+            self.store.create(manifest,draft_id)
+        except Exception:
+            shutil.rmtree(folder,ignore_errors=True)
+            raise
+        self.store.tags_set(draft_id,{'format':format_label})
+        return {'id':draft_id,'images':parts['images'],'state':'DRAFT; requires approval before publication'}
 
     def import_calendar(self, root:Path, post_time:str|None=None, tags:dict|None=None):
         """Create (or refresh) one draft per calendar folder and plan its publication instant.
@@ -342,9 +397,12 @@ class Service:
         if placeholders:
             blockers.append('segnaposto da completare: '+', '.join(placeholders))
         images=manifest.get('images',[])
-        if not 2<=len(images)<=20:
-            blockers.append('servono da 2 a 20 immagini')
-        if any(not Path(p).is_file() for p in [*images,manifest.get('preview','')]):
+        if not 1<=len(images)<=20:
+            blockers.append('servono da 1 a 20 immagini')
+        needed=[*images,manifest.get('preview','')]
+        if kind_of(manifest)=='reel':
+            needed.append(manifest.get('video',''))
+        if any(not Path(p).is_file() for p in needed):
             blockers.append('file della bozza mancanti')
         return blockers
 
@@ -421,7 +479,7 @@ class Service:
         entry={'key':row['entry_key'],'folder':row['folder'],'draft_id':row['draft_id'],
                'planned_at_utc':row['planned_at'],'planned_at':self._local(row['planned_at']),
                'state':found['state'],'blockers':found['blockers'],'notes':manifest.get('notes',''),
-               'slides':len(manifest.get('images',[])),
+               'slides':len(manifest.get('images',[])),'kind':kind_of(manifest),
                'caption_preview':manifest['caption'][:80].replace('\n',' '),
                'job':self._slim_job(found['last']),'last_error':found['record'].get('last_error')}
         entry['past']=bool(row['planned_at']) and datetime.fromisoformat(row['planned_at'])<=now
@@ -648,7 +706,10 @@ class Service:
     # --- hosting ------------------------------------------------------------------
     def bind_public_urls(self, draft_id: str, public_urls: list[str]):
         """Explicit staging step so URLs are included in human approval digest."""
-        images = self.store.get(draft_id)['manifest']['images']
+        manifest = self.store.get(draft_id)['manifest']
+        if kind_of(manifest) == 'reel':
+            raise ValueError('Per i reel gli indirizzi li crea il programma: collega Cloudflare R2')
+        images = manifest['images']
         if not isinstance(public_urls, list) or len(public_urls) != len(images):
             raise ValueError(f'Servono {len(images)} URL pubblici: uno per slide')
         urls = [validate_public_https_url(url) for url in public_urls]
@@ -684,7 +745,7 @@ class Service:
         if self.cloud_enabled() and self.store.active_job(draft_id):
             raise ValueError("Questo post è in coda nel cloud: annulla l'invio prima di pubblicarlo a mano, altrimenti uscirebbe due volte")
         data=self.store.get(draft_id)['manifest']
-        urls=self.ensure_hosting(data['images'],public_urls,data.get('public_urls'))
+        urls=self.ensure_hosting(hosted_files(data),public_urls,data.get('public_urls'))
         user_tags=validate_user_tags(data.get('user_tags'),len(data['images']))
         # Everything up to here, and the next block, cannot put anything on Instagram.
         # A failure there raises NotPublishedError, which is safe to retry later.
@@ -692,17 +753,12 @@ class Service:
             api=self.meta_factory(self.settings)
             profile=api.check_identity()
             if urls is None:
-                uploader=self.r2_factory(self.settings)
-                urls=[uploader.upload(Path(file),f'instagram/drafts/{draft_id}/slide-{i:02d}.jpg')
-                      for i,file in enumerate(data['images'],1)]
+                urls=self.upload_post(draft_id,data)
         except Exception as exc:
             raise NotPublishedError(f'Nulla è stato inviato a Instagram: {exc}') from exc
         self.store.claim_publish(draft_id)
         try:
-            if user_tags:
-                media_id=api.publish_carousel(urls,data['caption'],user_tags=user_tags)
-            else:
-                media_id=api.publish_carousel(urls,data['caption'])
+            media_id=self._send_to_instagram(api,data,urls,user_tags)
         except MetaPrePublishError as exc:
             self.store.release_publish(draft_id,str(exc))
             raise NotPublishedError(f'Nulla è stato pubblicato (errore nella preparazione dei contenuti Meta): {exc}') from exc
@@ -713,6 +769,30 @@ class Service:
         return {'state':'published','media_id':media_id,'draft_id':draft_id,
                 'account':profile.get('username'),'images':urls}
 
+    def upload_post(self, draft_id:str, manifest:dict) -> list[str]:
+        """Put the post's files on the public hosting; their addresses in the order Instagram needs them."""
+        uploader=self.r2_factory(self.settings)
+        reel=kind_of(manifest)=='reel'
+        urls=[]
+        for number,file in enumerate(hosted_files(manifest),1):
+            path=Path(file)
+            if is_video(path.name):
+                urls.append(uploader.upload_video(path,f'instagram/drafts/{draft_id}/video{path.suffix.lower()}'))
+            else:
+                name='cover.jpg' if reel else f'slide-{number:02d}.jpg'
+                urls.append(uploader.upload(path,f'instagram/drafts/{draft_id}/{name}'))
+        return urls
+
+    @staticmethod
+    def _send_to_instagram(api, manifest:dict, urls:list[str], user_tags:list[dict]) -> str:
+        kind,caption=kind_of(manifest),manifest['caption']
+        tags={'user_tags':user_tags} if user_tags else {}
+        if kind=='reel':
+            return api.publish_reel(urls[0],caption,cover_url=urls[1] if len(urls)>1 else None)
+        if kind=='photo':
+            return api.publish_photo(urls[0],caption,**tags)
+        return api.publish_carousel(urls,caption,**tags)
+
     def schedule(self,draft_id,when,public_urls=None,avoid_collision=False):
         self.store.ensure_approved(draft_id)
         if self.store.record(draft_id)['publish_state']!='draft':
@@ -721,7 +801,7 @@ class Service:
         if dt < datetime.now(timezone.utc)+timedelta(seconds=60):
             raise ValueError('Programma almeno 60 secondi nel futuro')
         manifest=self.store.get(draft_id)['manifest']
-        urls=self.ensure_hosting(manifest['images'],public_urls,manifest.get('public_urls'))
+        urls=self.ensure_hosting(hosted_files(manifest),public_urls,manifest.get('public_urls'))
         if not self.settings.meta_ready():
             raise ValueError('Prima configura IG_ACCESS_TOKEN e IG_USER_ID')
         job_id=self.store.schedule(draft_id,dt.isoformat(),urls,avoid_collision=True) if avoid_collision else self.store.schedule(draft_id,dt.isoformat(),urls)
@@ -767,7 +847,7 @@ class Service:
             raise ValueError('Il post è in invio in questo momento')
         self.approve(draft_id,expected_digest=seen_digest)
         manifest=self.store.get(draft_id)['manifest']
-        urls=self.ensure_hosting(manifest['images'],None,manifest.get('public_urls'))
+        urls=self.ensure_hosting(hosted_files(manifest),None,manifest.get('public_urls'))
         if waiting:
             self._cancel_job(waiting['id'])
         job_id=self.store.schedule(draft_id,now.isoformat(),urls)

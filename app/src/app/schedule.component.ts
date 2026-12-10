@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { firstUpcoming, isMovable, plural, whenText } from './format';
+import { firstUpcoming, isMovable, plural, whenText, postCode } from './format';
 import type { ImportResult, PlanItem } from './models';
 import { PostDetailComponent } from './post-detail.component';
 import { Store } from './store.service';
@@ -56,7 +56,7 @@ import { IconComponent, StateChipComponent } from './ui';
 </section>
 
 <ng-template #row let-item>
-  <article class="row" tabindex="0" role="button" [attr.aria-label]="'Apri ' + (item.key ?? item.title)"
+  <article class="row" tabindex="0" role="button" [attr.aria-label]="'Apri ' + code(item.key, item.title)"
     [class.selected]="item.draft_id === store.detail()?.draft_id"
     [class.dragging]="dragKey() === item.key && !!item.key"
     [class.drop-above]="dropKey() === item.key && dropSide() === 'above'"
@@ -67,9 +67,10 @@ import { IconComponent, StateChipComponent } from './ui';
     (click)="store.open(item.key ?? item.draft_id)" (keydown.enter)="store.open(item.key ?? item.draft_id)">
     <span class="grip" [class.off]="!movable(item)" [attr.title]="movable(item) ? 'Trascina per cambiare l\\'ordine' : 'Questo post non si può spostare'"><ri-icon name="grip" [size]="16" /></span>
     <img class="thumb" [src]="store.fileUrl(item.thumb)" alt="" loading="lazy" draggable="false" />
-    <div class="when"><b>{{ item.when.time ?? '—' }}</b><span>{{ item.key ?? 'bozza' }}</span></div>
+    <div class="when"><b>{{ item.when.time ?? '—' }}</b><span>{{ code(item.key, item.key ? 'tuo post' : 'bozza') }}</span></div>
     <div class="what"><strong>{{ item.title }}</strong><span class="muted">{{ item.excerpt }}</span></div>
     <div class="flags">
+      @if (item.kind === 'reel') { <span class="flag" title="Reel (video)"><ri-icon name="play" [size]="15" /></span> }
       @if (item.has_notes) { <span class="flag warn" title="Ha una nota da leggere prima di pubblicare"><ri-icon name="note" [size]="15" /></span> }
       @if (item.edited) { <span class="flag" title="Descrizione modificata da te"><ri-icon name="edit" [size]="15" /></span> }
     </div>
@@ -133,6 +134,7 @@ import { IconComponent, StateChipComponent } from './ui';
 }`,
 })
 export class ScheduleComponent implements AfterViewInit {
+  protected readonly code = postCode;
   protected readonly store = inject(Store);
   protected readonly plural = plural;
   private readonly rows = viewChild<ElementRef<HTMLElement>>('rows');

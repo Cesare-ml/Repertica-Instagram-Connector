@@ -47,7 +47,7 @@ export async function runDue(env, options = {}) {
     const meta = metaClient(env, options);
     let container;
     try {
-      container = await meta.prepareCarousel(JSON.parse(job.urls), job.caption, JSON.parse(job.user_tags));
+      container = await meta.preparePost(JSON.parse(job.urls), job.caption, JSON.parse(job.user_tags));
     } catch (error) {
       const message = `Nulla è stato pubblicato: ${error.message}`.slice(0, 1000);
       const attempts = job.attempts + 1;

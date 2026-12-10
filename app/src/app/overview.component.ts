@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { plural, whenText } from './format';
+import { plural, whenText, postCode } from './format';
 import type { Brief, Check } from './models';
 import { Store } from './store.service';
 import { IconComponent, StateChipComponent } from './ui';
@@ -53,7 +53,7 @@ import { IconComponent, StateChipComponent } from './ui';
       @if (o.next_posts.length) {
         <ul class="plain-list">
           @for (p of o.next_posts; track p.key) {
-            <li><button class="link" (click)="open(p)"><b>{{ when(p) }}</b> · {{ p.key }} · {{ p.title }}</button></li>
+            <li><button class="link" (click)="open(p)"><b>{{ when(p) }}</b> · {{ code(p.key) }} · {{ p.title }}</button></li>
           }
         </ul>
         @if (o.scheduled_total > o.next_posts.length) { <p class="muted small">… e altri {{ o.scheduled_total - o.next_posts.length }} in coda.</p> }
@@ -67,7 +67,7 @@ import { IconComponent, StateChipComponent } from './ui';
       @if (o.needs_attention.length) {
         <ul class="plain-list">
           @for (p of o.needs_attention; track p.key) {
-            <li><button class="link" (click)="open(p)"><ri-state [state]="p.state" /> {{ p.key }} · {{ p.title }}</button></li>
+            <li><button class="link" (click)="open(p)"><ri-state [state]="p.state" /> {{ code(p.key) }} · {{ p.title }}</button></li>
           }
         </ul>
       } @else {
@@ -95,7 +95,7 @@ import { IconComponent, StateChipComponent } from './ui';
     <div class="card">
       <h2>Ultimi pubblicati</h2>
       <ul class="plain-list">
-        @for (p of o.last_published; track p.key) { <li><button class="link" (click)="open(p)">{{ when(p) }} · {{ p.key }} · {{ p.title }}</button></li> }
+        @for (p of o.last_published; track p.key) { <li><button class="link" (click)="open(p)">{{ when(p) }} · {{ code(p.key) }} · {{ p.title }}</button></li> }
       </ul>
     </div>
   }
@@ -103,6 +103,7 @@ import { IconComponent, StateChipComponent } from './ui';
 }`,
 })
 export class OverviewComponent {
+  protected readonly code = postCode;
   protected readonly store = inject(Store);
   protected readonly plural = plural;
   protected readonly pending = computed(() => this.store.overview()?.calendar['to_approve'] ?? 0);
