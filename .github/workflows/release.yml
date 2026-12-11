@@ -54,7 +54,7 @@ jobs:
           npm run tauri:build -- --config src-tauri/tauri.bundle.conf.json
       - name: Give the installer its release name
         run: python tools/release_asset.py collect ${{ matrix.label }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.label }}
           path: dist/
