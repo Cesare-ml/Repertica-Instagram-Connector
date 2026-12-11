@@ -7,7 +7,7 @@ import { runDue } from './publisher.js';
 
 export const PROTOCOL = 1;
 /** What this cloud can publish besides carousels: the PC sends a post of these kinds only if it is listed. */
-export const FEATURES = ['photo', 'reel'];
+export const FEATURES = ['photo', 'reel', 'story'];
 /** How far back the PC is told what happened: longer than any realistic absence. */
 const HISTORY_SECONDS = 90 * 24 * 3600;
 const MAX_BODY = 2_000_000;
@@ -36,7 +36,9 @@ const isText = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= 
 function checkJob(job) {
   const ok = job && isText(job.id, 64) && isText(job.draft_id, 64) && Number.isInteger(job.publish_at)
     && Number.isInteger(job.grace_minutes) && job.grace_minutes >= 5 && job.grace_minutes <= 1440
-    && isText(job.caption, 2200 * 4) && Array.isArray(job.urls) && job.urls.length >= 1 && job.urls.length <= 20
+    // Only a story (one file) has no text.
+    && typeof job.caption === 'string' && job.caption.length <= 2200 * 4 && Array.isArray(job.urls)
+    && (job.caption.length > 0 || job.urls.length === 1) && job.urls.length >= 1 && job.urls.length <= 20
     && job.urls.every((u) => isText(u, 2048) && u.startsWith('https://')) && Array.isArray(job.user_tags)
     && (!isVideo(job.urls[0]) || job.urls.length <= 2);
   if (!ok) throw new Error('Post non valido');

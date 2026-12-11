@@ -69,6 +69,7 @@ export function profilePreview(entries: PlanItem[], ahead: number): ProfilePrevi
   const coming: PlanItem[] = [];
   let undated = 0;
   for (const item of entries) {
+    if (item.kind === 'story') continue;          // stories are not part of the profile
     if (item.state === 'published') published.push(item);
     else if (!item.planned_at) undated += 1;
     else coming.push(item);

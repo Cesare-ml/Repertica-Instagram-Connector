@@ -1,4 +1,4 @@
-"""What a post is made of: one photo, a carousel of photos, or a video (a reel).
+"""What a post is made of: one photo, a carousel of photos, a video (a reel), or a story (a photo or a short video).
 
 Photos are never cropped: when their shapes differ, each one is placed whole on a common background. Videos are
 not re-encoded: the program only reads their length and size, and moves their index to the front of the file, as
@@ -28,6 +28,10 @@ MAX_VIDEO_BYTES = 300_000_000
 MIN_VIDEO_SECONDS = 3
 MAX_VIDEO_SECONDS = 15 * 60
 MAX_VIDEO_WIDTH = 1920
+# A story: shorter and lighter than a reel, and shown full screen.
+MAX_STORY_SECONDS = 60
+MAX_STORY_BYTES = 100_000_000
+STORY_SIZE = (1080, 1920)
 # Feed images must stay between 4:5 (portrait) and 1.91:1 (landscape).
 NARROWEST, WIDEST = 0.8, 1.91
 POST_WIDTH = 1080
@@ -36,9 +40,9 @@ BROKEN_VIDEO = 'Il file video è rovinato o non è un MP4/MOV'
 
 
 def kind_of(manifest: dict) -> str:
-    """'reel', 'photo' or 'carousel'."""
-    if manifest.get('kind') == 'reel':
-        return 'reel'
+    """'story', 'reel', 'photo' or 'carousel'."""
+    if manifest.get('kind') in ('reel', 'story'):
+        return manifest['kind']
     return 'photo' if len(manifest.get('images') or []) == 1 else 'carousel'
 
 
@@ -46,8 +50,11 @@ def hosted_files(manifest: dict) -> list[str]:
     """The files Instagram has to download, in the order publishing needs them.
 
     For a reel: the video, then the cover only when the owner chose one (otherwise Instagram takes a frame).
+    For a story: its one file.
     """
     images = list(manifest.get('images') or [])
+    if kind_of(manifest) == 'story':
+        return [manifest['video']] if manifest.get('video') else images[:1]
     if kind_of(manifest) == 'reel':
         return [manifest['video'], *(images[:1] if manifest.get('cover_chosen') else [])]
     return images
@@ -113,6 +120,19 @@ def fit_photos(sources: list[Path], folder: Path, background: str = 'paper') -> 
     return outputs, size
 
 
+def fit_story(source: Path, target: Path, background: str = 'black') -> None:
+    """The photo whole, on a full phone screen."""
+    if background not in BACKGROUNDS:
+        raise ValueError('Sfondo non valido')
+    placed = ImageOps.contain(open_photo(Path(source)), STORY_SIZE, Image.Resampling.LANCZOS)
+    canvas = Image.new('RGB', STORY_SIZE, BACKGROUNDS[background])
+    canvas.paste(placed, ((STORY_SIZE[0] - placed.width) // 2, (STORY_SIZE[1] - placed.height) // 2), placed)
+    for quality in (95, 90, 85, 80):
+        canvas.save(target, 'JPEG', quality=quality, optimize=True, subsampling=0)
+        if target.stat().st_size <= MAX_JPEG_BYTES:
+            break
+
+
 # --- videos ---------------------------------------------------------------------------------
 # An MP4/MOV file is a list of boxes: [size][4-letter name][content]. 'moov' is the index, 'mdat' the data.
 
@@ -169,12 +189,16 @@ def probe_video(path: Path) -> dict:
     return {'seconds': seconds, 'width': width, 'height': height, 'bytes': total}
 
 
-def video_problem(info: dict) -> str | None:
+def video_problem(info: dict, story: bool = False) -> str | None:
     """Why Instagram would refuse this video, in words for the owner; None when it is fine."""
-    if info['bytes'] > MAX_VIDEO_BYTES:
-        return f'Il video pesa {info["bytes"] / 1_000_000:.0f} MB: Instagram ne accetta al massimo 300'
+    heaviest = MAX_STORY_BYTES if story else MAX_VIDEO_BYTES
+    if info['bytes'] > heaviest:
+        return (f'Il video pesa {info["bytes"] / 1_000_000:.0f} MB: per {"una storia" if story else "un reel"} '
+                f'Instagram ne accetta al massimo {heaviest // 1_000_000}')
     if info['seconds'] < MIN_VIDEO_SECONDS:
         return 'Il video è troppo corto: servono almeno 3 secondi'
+    if story and info['seconds'] > MAX_STORY_SECONDS:
+        return 'Il video è troppo lungo per una storia: al massimo 60 secondi'
     if info['seconds'] > MAX_VIDEO_SECONDS:
         return 'Il video è troppo lungo: al massimo 15 minuti'
     if info['width'] > MAX_VIDEO_WIDTH:

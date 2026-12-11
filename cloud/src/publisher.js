@@ -68,7 +68,10 @@ export async function runDue(env, options = {}) {
       const mediaId = await meta.publishContainer(container);
       await finish(db, job.id, 'published', clock(), { mediaId });
       // Its numbers are read from here too. A failure to note it never turns a published post into a doubt.
-      await db.prepare('INSERT OR IGNORE INTO media(media_id,published_at) VALUES(?,?)').bind(mediaId, clock()).run().catch(() => {});
+      // A story has no text; its numbers vanish with it after a day, so they are not read.
+      if (job.caption !== '') {
+        await db.prepare('INSERT OR IGNORE INTO media(media_id,published_at) VALUES(?,?)').bind(mediaId, clock()).run().catch(() => {});
+      }
       results.push({ id: job.id, status: 'published', media_id: mediaId });
     } catch (error) {
       await finish(db, job.id, 'needs_review', clock(), { error: `Pubblicazione incerta, controlla il profilo. ${error.message}` });

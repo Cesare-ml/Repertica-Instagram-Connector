@@ -162,7 +162,7 @@ class Store:
         """
         with self.connect() as con:
             return [dict(x) for x in con.execute(
-                f"SELECT {self.DRAFT_COLUMNS} FROM drafts WHERE publish_state!='superseded' "
+                f"SELECT {self.DRAFT_COLUMNS} FROM drafts WHERE publish_state NOT IN ('superseded','deleted') "
                 'AND id NOT IN (SELECT draft_id FROM calendar_plan) ORDER BY created_at DESC').fetchall()]
 
     def content_digest(self, draft_id: str) -> str:
@@ -171,8 +171,10 @@ class Store:
         manifest = data['manifest']
         h = hashlib.sha256(json.dumps(manifest, sort_keys=True, ensure_ascii=False).encode('utf-8'))
         images = manifest.get('images', [])
-        reel = kind_of(manifest) == 'reel'
-        if not 1 <= len(images) <= 20 or (reel and len(images) != 1):
+        kind = kind_of(manifest)
+        # A reel always has a video, a story may; both show a single picture in the app.
+        moving = kind == 'reel' or (kind == 'story' and bool(manifest.get('video')))
+        if not 1 <= len(images) <= 20 or (kind in ('reel', 'story') and len(images) != 1):
             raise ValueError('Un post deve avere da 1 a 20 immagini')
         draft_dir = (self.drafts_dir / draft_id).resolve()
         # Approval covers both the source slides and the visual contact sheet.
@@ -185,7 +187,7 @@ class Store:
             with path.open('rb') as file:
                 for block in iter(lambda: file.read(65536), b''):
                     h.update(block)
-        if reel:
+        if moving:
             video = Path(manifest.get('video') or '').resolve()
             if draft_dir not in video.parents or not is_video(video.name):
                 raise ValueError('Il video della bozza è esterno o non è un MP4/MOV')
@@ -490,6 +492,23 @@ class Store:
             con.execute("UPDATE jobs SET status='cancelled' WHERE draft_id=? AND status='scheduled'", (draft_id,))
             con.execute("UPDATE drafts SET publish_state='superseded',approved_digest=NULL,approved_at=NULL WHERE id=?", (draft_id,))
 
+    def delete_draft(self, draft_id: str):
+        """The owner threw away a post that never went out: it disappears from every list.
+
+        The row and the files stay (nothing is destroyed on disk), and its calendar entry too, so that reading the
+        same calendar folder again does not bring the post back.
+        """
+        with self.connect() as con:
+            con.execute('BEGIN IMMEDIATE')
+            row = con.execute('SELECT publish_state FROM drafts WHERE id=?', (draft_id,)).fetchone()
+            if row is None:
+                raise ValueError(f'Bozza {draft_id} non trovata')
+            if row['publish_state'] != 'draft':
+                raise ValueError('Si possono eliminare solo i post che non sono ancora usciti')
+            if con.execute("SELECT 1 FROM jobs WHERE draft_id=? AND status IN ('scheduled','running')", (draft_id,)).fetchone():
+                raise ValueError('Prima annulla l\'invio')
+            con.execute("UPDATE drafts SET publish_state='deleted',approved_digest=NULL,approved_at=NULL WHERE id=?", (draft_id,))
+
     # --- labels and performance ---------------------------------------------------
     def tags_get(self, draft_id: str) -> dict[str, str]:
         with self.connect() as con:
@@ -582,7 +601,9 @@ class Store:
 
     def plan_list(self) -> list[dict]:
         with self.connect() as con:
-            rows = con.execute("SELECT * FROM calendar_plan ORDER BY (planned_at IS NULL), planned_at, entry_key").fetchall()
+            rows = con.execute("SELECT * FROM calendar_plan WHERE draft_id NOT IN "
+                               "(SELECT id FROM drafts WHERE publish_state='deleted') "
+                               "ORDER BY (planned_at IS NULL), planned_at, entry_key").fetchall()
         return [dict(row) for row in rows]
 
     def plan_upsert(self, entry_key: str, folder: str, draft_id: str, planned_at: str | None, source_digest: str):

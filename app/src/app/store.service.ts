@@ -441,7 +441,7 @@ export class Store {
     if (!detail?.digest) return false;
     const account = this.hello()?.account;
     const ok = await this.ask('Pubblicare subito?',
-      `${postCode(detail.key, detail.title)} esce adesso su ${account ? '@' + account : 'Instagram'}, con ${contentName(detail)} e la descrizione che vedi. `
+      `${postCode(detail.key, detail.title)} esce adesso su ${account ? '@' + account : 'Instagram'}${detail.kind === 'story' ? ' come storia, con ' + contentName(detail) + ' che vedi' : ', con ' + contentName(detail) + ' e la descrizione che vedi'}. `
       + (detail.state === 'to_approve' ? 'Confermando lo approvi. ' : '')
       + (detail.notes ? 'Questo post ha una nota da leggere prima di pubblicare: controlla di averla letta. ' : '')
       + 'Una volta uscito, da qui non si può ritirare.', 'Pubblica adesso');
@@ -450,6 +450,21 @@ export class Store {
       const result = await this.engine.call<{ sent: boolean; message: string }>('publish_now', {
         draft_id: detail.draft_id, seen_digest: detail.digest });
       this.toast(result.sent ? 'ok' : 'bad', result.message);
+    });
+  }
+
+  /** "Elimina": asks first. Nothing happens on Instagram. */
+  async deletePost(): Promise<boolean> {
+    const detail = this.detail();
+    if (!detail?.can_delete) return false;
+    const ok = await this.ask('Eliminare questo post?',
+      `«${detail.title || 'Senza titolo'}» sparisce dal programma${detail.queued ? ' e dalla coda' : ''}. Su Instagram non succede nulla.`,
+      'Elimina', true);
+    if (!ok) return false;
+    return this.act(async () => {
+      await this.engine.call('delete_post', { draft_id: detail.draft_id });
+      this.close();
+      this.toast('ok', 'Post eliminato');
     });
   }
 

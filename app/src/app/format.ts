@@ -202,8 +202,8 @@ export function phraseMatches(typed: string, expected: string): boolean {
 }
 
 /** How the screen names what a post shows: "il video", "la foto" or "le 5 slide". */
-export function contentName(post: { kind?: string; slides: unknown[] }): string {
-  if (post.kind === 'reel') return 'il video';
+export function contentName(post: { kind?: string; slides: unknown[]; video?: string | null }): string {
+  if (post.kind === 'reel' || (post.kind === 'story' && post.video)) return 'il video';
   return post.slides.length === 1 ? 'la foto' : `le ${post.slides.length} slide`;
 }
 

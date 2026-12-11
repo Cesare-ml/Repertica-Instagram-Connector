@@ -1,7 +1,8 @@
 # Storia e prossimi passi
 
-## Che cosa c'è (0.15.0)
+## Che cosa c'è (0.16.0)
 
+- Storie (foto o video) e «Elimina post».
 - «Nuovo post» nell'app: foto singole, caroselli e reel, anche dal cloud.
 - Copia di sicurezza giornaliera con ripristino; nome e logo personali sulle slide.
 - Caroselli da cartelle o generati dal programma, calendario, coda, approvazione post per post, «Pubblica subito».
@@ -19,7 +20,7 @@
 - L'installer su un computer pulito.
 - Le risposte automatiche verso persone senza un ruolo nell'app Meta (serve l'Advanced Access).
 - Un secondo account reale.
-- Un reel e una foto singola pubblicati su Instagram vero (provati con un Instagram finto).
+- Un reel, una foto singola e una storia pubblicati su Instagram vero (provati con un Instagram finto).
 
 ## Idee per il futuro
 

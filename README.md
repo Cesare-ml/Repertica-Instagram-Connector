@@ -11,7 +11,7 @@ Il programma gira **sul tuo computer** e usa **i tuoi** account: nessun abboname
 
 ## Che cosa fa
 
-- **Nuovo post** dalle tue foto (una sola o un carosello, mai ritagliate) o da un video per un **reel**.
+- **Nuovo post** dalle tue foto (una sola o un carosello, mai ritagliate), da un video per un **reel**, oppure una **storia**.
 - **Calendario e coda** dei post, con anteprima di come diventa la tua pagina Instagram.
 - **Approvazione post per post**: niente esce senza che tu l'abbia visto. Anche «Pubblica subito».
 - **Pubblica anche a computer spento**, se attivi il cloud (sul tuo Cloudflare, piano gratuito).

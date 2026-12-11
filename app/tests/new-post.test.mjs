@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addPaths, duration, moved, needsBackground, suggestedWhen } from '../src/app/new-post.ts';
+import { addPaths, duration, fillsTheScreen, moved, needsBackground, suggestedWhen } from '../src/app/new-post.ts';
 import { contentName, postCode } from '../src/app/format.ts';
+import { profilePreview } from '../src/app/profile.ts';
 
 test('photos change place one step at a time, and never fall off the ends', () => {
   assert.deepEqual(moved(['a', 'b', 'c'], 0, 1), ['b', 'a', 'c']);
@@ -42,4 +43,21 @@ test('the internal code of a post made in the app is never shown', () => {
   assert.equal(postCode('DRAFT-655bfae927ed44bd'), 'tuo post');
   assert.equal(postCode('G04-1'), 'G04-1');
   assert.equal(postCode(null, 'bozza'), 'bozza');
+});
+
+test('a story needs a margin only when the photo is not shaped like a phone screen', () => {
+  assert.equal(fillsTheScreen({ width: 1080, height: 1920 }), true);
+  assert.equal(fillsTheScreen({ width: 1080, height: 1350 }), false);
+  assert.equal(fillsTheScreen(undefined), false);
+  assert.equal(contentName({ kind: 'story', slides: [1], video: 'v.mp4' }), 'il video');
+  assert.equal(contentName({ kind: 'story', slides: [1], video: null }), 'la foto');
+});
+
+test('stories are not part of the profile grid', () => {
+  const entries = [
+    { key: '1', draft_id: 'a', kind: 'photo', state: 'published', planned_at: '2026-12-01T10:00:00+01:00' },
+    { key: '2', draft_id: 'b', kind: 'story', state: 'published', planned_at: '2026-12-02T10:00:00+01:00' },
+    { key: '3', draft_id: 'c', kind: 'story', state: 'scheduled', planned_at: '2026-12-03T10:00:00+01:00' },
+  ];
+  assert.deepEqual(profilePreview(entries, 10).tiles.map((tile) => tile.item.draft_id), ['a']);
 });

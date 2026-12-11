@@ -422,6 +422,16 @@ class MetaAPI:
             raise MetaPrePublishError(str(exc)) from exc
         return self._publish_container(container)
 
+    def publish_story(self,url:str,video:bool=False):
+        """A story: a picture or a short video, with no text. Same promise as publish_carousel about retrying."""
+        try:
+            validate_public_https_url(url)
+            container=self.create_media({'media_type':'STORIES','video_url' if video else 'image_url':url})
+            self.await_container(container,self.REEL_WAITS if video else None)
+        except (MetaError,ValueError) as exc:
+            raise MetaPrePublishError(str(exc)) from exc
+        return self._publish_container(container)
+
     def _publish_container(self,container):
         """The one irreversible call: any failure here is uncertain."""
         published=self._request('POST',f'{self.settings.ig_user_id}/media_publish',{'creation_id':container})
