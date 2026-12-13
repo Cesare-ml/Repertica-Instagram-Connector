@@ -1,5 +1,5 @@
-// The Instagram calls the chats need. GET only: nothing in this Worker can write to Instagram, send a message or mark
-// one as read.
+// The Instagram calls the chats need. Reading is all GET and never marks anything as read. The one call that writes is
+// sendText: one text to a person who wrote to the account, used only when the owner switched sending on (send.js).
 
 export class MetaError extends Error {
   constructor(message, { status = null, code = null, network = false } = {}) {
@@ -25,7 +25,7 @@ export function metaReader(env, { fetcher = fetch } = {}) {
 
   const clean = (text) => (token ? String(text).split(token).join('[REDACTED]') : String(text));
 
-  async function get(path, params = {}) {
+  async function request(method, path, params = {}, body = null) {
     if (!token || !account) throw new MetaError('Nel cloud mancano IG_ACCESS_TOKEN o IG_USER_ID');
     const query = new URLSearchParams(params).toString();
     const url = `https://${host}/${version}/${path}${query ? `?${query}` : ''}`;
@@ -33,8 +33,9 @@ export function metaReader(env, { fetcher = fetch } = {}) {
     let value;
     try {
       response = await fetcher(url, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        method,
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(30_000),
       });
       value = await response.json();
@@ -50,6 +51,7 @@ export function metaReader(env, { fetcher = fetch } = {}) {
     }
     return value;
   }
+  const get = (path, params) => request('GET', path, params);
 
   /** Refuses to go on unless the token gives access to the very account the owner connected. */
   async function checkIdentity() {
@@ -95,5 +97,11 @@ export function metaReader(env, { fetcher = fetch } = {}) {
     return (response.messages?.data || []).filter((item) => item?.id);
   }
 
-  return { checkIdentity, listChats, readChat, isOwn };
+  /** One text message. `recipient` is the id that person's own messages carry. */
+  async function sendText(recipient, text) {
+    return request('POST', mode === 'unified' ? `${account}/messages` : 'me/messages', {},
+      { recipient: { id: recipient }, message: { text } });
+  }
+
+  return { checkIdentity, listChats, readChat, sendText, isOwn };
 }

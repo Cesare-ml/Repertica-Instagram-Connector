@@ -5,7 +5,7 @@ import { RETENTION_DAYS, readState } from './sync.js';
 export const FILTERS = ['to_reply', 'reactions', 'clients', 'all', 'ignored'];
 export const LABELS = ['client', 'quote', 'ignore', 'none'];
 /** Instagram lets a business answer freely within a day of the other person's last message. */
-const REPLY_WINDOW = 24 * 3600;
+export const REPLY_WINDOW = 24 * 3600;
 
 // Messages of theirs count as waiting when they are newer than our last answer and than the last "handled".
 const CUT = 'MAX(COALESCE(c.last_out_at,0), COALESCE(c.done_at,0))';
@@ -58,6 +58,7 @@ function chatView(row, messages, zone, now) {
     waiting_hours: waiting ? Math.max(0, Math.round((now - (row.waiting_since || row.updated_at)) / 3600)) : null,
     last_message_at: localTime(row.last_at || row.updated_at, zone),
     reply_window_until: windowEnd > now ? localTime(windowEnd, zone) : null,
+    last_message_id: messages.length ? messages[messages.length - 1].id : null,
     unreadable: Boolean(row.unreadable),
     messages: messages.map((m) => ({ at: localTime(m.sent_at, zone), from: m.from_me ? 'me' : 'them', kind: m.kind, text: m.text })),
   };
@@ -67,7 +68,7 @@ function chatView(row, messages, zone, now) {
 async function latest(db, ids, each) {
   if (!ids.length) return new Map();
   const rows = (await db.prepare(
-    `SELECT chat_id,sent_at,from_me,kind,text FROM (
+    `SELECT id,chat_id,sent_at,from_me,kind,text FROM (
        SELECT *, ROW_NUMBER() OVER (PARTITION BY chat_id ORDER BY sent_at DESC, id DESC) AS n
        FROM messages WHERE chat_id IN (SELECT value FROM json_each(?1)))
      WHERE n<=?2 ORDER BY chat_id, sent_at, n DESC`,

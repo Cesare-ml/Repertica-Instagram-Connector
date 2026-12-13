@@ -81,7 +81,7 @@ async function pick(db, meta, state) {
   return { queue: unique.slice(0, READS_PER_RUN), left: Math.max(0, unique.length - READS_PER_RUN), complete, after };
 }
 
-async function save(db, read) {
+export async function save(db, read) {
   if (!read.length) return;
   const chats = read.map(({ chat, unreadable }) => ({
     id: chat.id, peer: chat.peer, updated_time: chat.updated_time, updated_at: seconds(chat.updated_time),
@@ -127,12 +127,15 @@ async function save(db, read) {
   ).bind(JSON.stringify(read.map((entry) => entry.chat.id))).run();
 }
 
+/** A message as Meta gives it, in the shape the database keeps. */
+export const stored = (meta, chatId, item) => ({
+  id: String(item.id), chat_id: chatId, sent_at: seconds(item.created_time),
+  from_me: meta.isOwn(item.from) ? 1 : 0, ...classify(item),
+});
+
 async function readOne(meta, chat) {
   try {
-    const messages = (await meta.readChat(chat.id)).map((item) => ({
-      id: String(item.id), chat_id: chat.id, sent_at: seconds(item.created_time),
-      from_me: meta.isOwn(item.from) ? 1 : 0, ...classify(item),
-    }));
+    const messages = (await meta.readChat(chat.id)).map((item) => stored(meta, chat.id, item));
     return { chat, messages, unreadable: false };
   } catch (error) {
     if (!(error instanceof MetaError) || error.code !== UNREADABLE_CODE) throw error;
@@ -166,6 +169,7 @@ export async function syncChats(env, options = {}) {
   await save(db, read);
   // Older messages are forgotten, also when nothing new has arrived.
   await db.prepare('DELETE FROM messages WHERE sent_at<?1').bind(now - RETENTION_DAYS * 86400).run();
+  await db.prepare('DELETE FROM sends WHERE at<?1').bind(now - RETENTION_DAYS * 86400).run();
   const done = !problem && picked;
   const state = {
     at: done ? now : before.at ?? null,

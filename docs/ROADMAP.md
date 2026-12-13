@@ -2,7 +2,7 @@
 
 ## Che cosa c'è (0.17.0)
 
-- Chat di Instagram in sola lettura, nell'app e per un assistente IA, con etichette e promemoria; a computer spento.
+- Chat di Instagram nell'app e per un assistente IA, con etichette e promemoria; a computer spento. Invio delle risposte approvate, facoltativo.
 - Storie (foto o video) e «Elimina post».
 - «Nuovo post» nell'app: foto singole, caroselli e reel, anche dal cloud.
 - Copia di sicurezza giornaliera con ripristino; nome e logo personali sulle slide.
@@ -25,7 +25,6 @@
 
 ## Idee per il futuro
 
-- Chat: preparare una risposta con l'assistente e inviarla solo dopo la tua conferma (oggi le chat sono in sola lettura).
 - Approvare i post dal telefono.
 - Interfaccia in inglese e in altre lingue.
 - Risposte ai commenti immediate, con i webhook di Meta.

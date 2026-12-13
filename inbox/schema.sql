@@ -31,12 +31,25 @@ CREATE TABLE IF NOT EXISTS state (
   value TEXT NOT NULL
 );
 
+-- Replies sent from here: enough to never send one twice and to hold the hourly limit. The text is not kept here.
+CREATE TABLE IF NOT EXISTS sends (
+  id        INTEGER PRIMARY KEY,
+  chat_id   TEXT NOT NULL,
+  text_hash TEXT NOT NULL,
+  at        INTEGER NOT NULL,
+  status    TEXT NOT NULL                 -- sending | sent | failed | unknown
+);
+
 -- Sign-in of the AI assistants (OAuth). Only hashes of codes and tokens are stored.
 CREATE TABLE IF NOT EXISTS oauth_clients (
   id            TEXT PRIMARY KEY,
   name          TEXT NOT NULL,
   redirect_uris TEXT NOT NULL,            -- JSON list
   created_at    INTEGER NOT NULL
+);
+-- The assistants the owner signed in from a page that said they may send.
+CREATE TABLE IF NOT EXISTS oauth_send (
+  client_id TEXT PRIMARY KEY
 );
 CREATE TABLE IF NOT EXISTS oauth_codes (
   hash         TEXT PRIMARY KEY,

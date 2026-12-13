@@ -90,15 +90,17 @@ def enabled(base: Path) -> bool:
 def read_config(base: Path) -> dict:
     try:
         value = json.loads(config_path(base).read_text(encoding='utf-8'))
-        return {'url': str(value['url']), 'key': str(value['key']), 'password': str(value['password'])}
+        return {'url': str(value['url']), 'key': str(value['key']), 'password': str(value['password']),
+                'send': value.get('send') is True}
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise InboxError(f'Il file del collegamento alle chat ({CONFIG_FILE}) è illeggibile: ripeti l\'attivazione') from exc
 
 
-def write_config(base: Path, url: str, key: str, password: str) -> None:
+def write_config(base: Path, url: str, key: str, password: str, send: bool = False) -> None:
     path = config_path(base)
     temporary = path.with_suffix('.tmp')
-    temporary.write_text(json.dumps({'url': url, 'key': key, 'password': password}), encoding='utf-8')
+    value = {'url': url, 'key': key, 'password': password, 'send': send}
+    temporary.write_text(json.dumps(value), encoding='utf-8')
     temporary.replace(path)
 
 

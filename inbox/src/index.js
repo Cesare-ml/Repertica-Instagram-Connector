@@ -1,7 +1,8 @@
 // Cloudflare Worker: every five minutes it copies the Instagram chats into its database, and serves them to
 //  - the owner's computer (/v1/..., with the key only that computer has), and
 //  - the AI assistants the owner signed in (/mcp, OAuth).
-// It reads Instagram and never writes to it.
+// On its own it only reads Instagram. A reply goes out only when an assistant is asked to send one, and only if the
+// owner switched sending on and accepted it for that assistant.
 import { answer } from './mcp.js';
 import { metaReader } from './meta.js';
 import * as oauth from './oauth.js';
@@ -51,15 +52,16 @@ async function owner(request, env, pathname, options, now) {
     // Before switching off: no more reading, and nothing of the chats stays behind.
     await writeState(env.DB, 'stopped', true);
     await oauth.revokeAll(env);
-    for (const table of ['messages', 'chats']) await env.DB.prepare(`DELETE FROM ${table}`).run();
+    for (const table of ['messages', 'chats', 'sends']) await env.DB.prepare(`DELETE FROM ${table}`).run();
     await env.DB.prepare("DELETE FROM state WHERE key='sync'").run();
     return json({ protocol: PROTOCOL, wiped: true });
   }
   return json({ error: 'non trovato' }, 404);
 }
 
-async function assistant(request, env, url, now) {
-  if (!(await oauth.signedIn(env, request, now))) {
+async function assistant(request, env, url, options, now) {
+  const who = await oauth.signedIn(env, request, now);
+  if (!who) {
     return new Response(JSON.stringify({ error: 'invalid_token' }), {
       status: 401,
       headers: {
@@ -77,9 +79,9 @@ async function assistant(request, env, url, now) {
   } catch {
     return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400);
   }
-  // An assistant is answered from the copy, never made to wait for Instagram: a reading can take more than a minute,
-  // longer than an assistant waits. The five-minute schedule keeps the copy fresh.
-  const reply = await answer(env, message, now);
+  // An assistant is answered from the copy, never made to wait for a reading of Instagram: it can take more than a
+  // minute, longer than an assistant waits. The five-minute schedule keeps the copy fresh. Sending reads one chat only.
+  const reply = await answer(env, message, now, { ...options, send: who.send });
   return reply ? json(reply) : new Response(null, { status: 202 });
 }
 
@@ -90,7 +92,7 @@ export async function handle(request, env, options = {}) {
   const get = request.method === 'GET';
   const post = request.method === 'POST';
   try {
-    if (pathname === '/mcp') return await assistant(request, env, url, now);
+    if (pathname === '/mcp') return await assistant(request, env, url, options, now);
     if (pathname.startsWith('/v1/')) {
       if (!(await ownerAllowed(request, env))) return json({ error: 'non autorizzato' }, 401);
       return await owner(request, env, pathname, options, now);

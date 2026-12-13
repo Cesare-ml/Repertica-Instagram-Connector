@@ -36,7 +36,7 @@ jobs:
       - name: Cloud service tests
         run: node --test cloud/test/publisher.test.mjs
       - name: Chat service tests
-        run: node --test inbox/test/chats.test.mjs inbox/test/access.test.mjs
+        run: node --test inbox/test/chats.test.mjs inbox/test/access.test.mjs inbox/test/send.test.mjs
 
   app:
     name: Desktop app (interface tests and production build)
