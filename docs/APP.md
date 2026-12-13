@@ -54,7 +54,7 @@ Per toglierla: *Impostazioni → App → Repertica Instagram → Disinstalla*. N
   - Un post che ha già un'automazione attiva o in pausa è segnato nell'elenco («in uso da…»): ne può funzionare una sola per post.
 - **Impostazioni** — dove sta il motore, come lavorano insieme app e attività di Windows, i messaggi del motore se qualcosa non va, «Riavvia il motore».
 
-### Chat
+### Chat (v0.17.0)
 
 Chi ti ha scritto su Instagram e aspetta risposta: liste (da rispondere, reazioni e storie, clienti e preventivi, tutte, ignorate), la conversazione, le etichette **Cliente / Preventivo / Ignora**, **Gestita** e un promemoria. Da qui non si invia nulla. La prima volta si preme **Attiva le chat**; sotto, *Collega un assistente IA* dà indirizzo e codice per ChatGPT o Claude. Dettagli nel [manuale](MANUALE.md), sezione 5-nonies.
 
