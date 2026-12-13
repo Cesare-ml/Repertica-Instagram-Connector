@@ -209,14 +209,8 @@ class SetupMixin:
         return {'installed': install}
 
     # --- the cloud ---------------------------------------------------------------------
-    def do_cloud_start(self, on: bool) -> dict:
-        """Switch the cloud on or off in the background; ``cloud_job`` says how it is going."""
-        if self.job and not self.job.done:
-            raise ValueError('C\'è già un\'operazione in corso: aspetta che finisca')
-        service = self.service
-        job = Job('on' if on else 'off')
-        self.job = job
-
+    def _tool_runner(self, job: Job):
+        """Runs Cloudflare's tool without a window, keeping the last lines of what went wrong for the screen."""
         def run_tool(command, **options):
             options.setdefault('capture_output', True)
             options.setdefault('text', True)
@@ -230,6 +224,17 @@ class SetupMixin:
                 for line in ((result.stdout or '') + '\n' + (result.stderr or '')).strip().splitlines()[-12:]:
                     job.say(line)
             return result
+        return run_tool
+
+    def do_cloud_start(self, on: bool) -> dict:
+        """Switch the cloud on or off in the background; ``cloud_job`` says how it is going."""
+        if (self.job and not self.job.done) or (getattr(self, 'inbox_job', None) and not self.inbox_job.done):
+            raise ValueError('C\'è già un\'operazione in corso: aspetta che finisca')
+        service = self.service
+        job = Job('on' if on else 'off')
+        self.job = job
+
+        run_tool = self._tool_runner(job)
 
         def answer(question: str) -> str:
             for phrase in (cloud_setup.ON_PHRASE, cloud_setup.OFF_PHRASE):

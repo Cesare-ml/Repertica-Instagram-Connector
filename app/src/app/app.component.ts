@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { AutomationsComponent } from './automations.component';
+import { ChatsComponent } from './chats.component';
 import { CommentPngComponent } from './comment-png.component';
 import { ConnectionsComponent } from './connections.component';
 import { NewPostComponent } from './new-post.component';
@@ -16,7 +17,7 @@ import { UpdateService } from './update.service';
 @Component({
   selector: 'ri-root',
   standalone: true,
-  imports: [IconComponent, NewPostComponent, OverviewComponent, ScheduleComponent, ProfileComponent, QueueComponent, ResultsComponent, AutomationsComponent, CommentPngComponent, ConnectionsComponent, SettingsComponent],
+  imports: [IconComponent, NewPostComponent, OverviewComponent, ScheduleComponent, ProfileComponent, QueueComponent, ResultsComponent, AutomationsComponent, ChatsComponent, CommentPngComponent, ConnectionsComponent, SettingsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:dragover)': 'refuseFiles($event)', '(window:drop)': 'refuseFiles($event)' },
   template: `
@@ -38,6 +39,7 @@ import { UpdateService } from './update.service';
       <button class="nav" [class.on]="store.view() === 'results'" (click)="store.view.set('results')"><ri-icon name="results" /> Risultati</button>
       <button class="nav" [class.on]="store.view() === 'automations'" (click)="store.view.set('automations')"><ri-icon name="automation" /> Automazioni
         @if (store.automationBadge(); as badge) { <span class="badge" [class]="badge.tone" [attr.title]="badge.title">{{ badge.count }}</span> }</button>
+      <button class="nav" [class.on]="store.view() === 'chats'" (click)="store.view.set('chats')"><ri-icon name="chat" /> Chat</button>
       <button class="nav" [class.on]="store.view() === 'comment-png'" (click)="store.view.set('comment-png')"><ri-icon name="picture" /> PNG commenti</button>
       <button class="nav" [class.on]="store.view() === 'connections'" (click)="store.view.set('connections')"><ri-icon name="link" /> Collegamenti
         @if (store.hello(); as h) { @if (!h.instagram_ready || !h.hosting_ready) { <span class="badge warn" title="Da collegare">!</span> } }</button>
@@ -73,6 +75,7 @@ import { UpdateService } from './update.service';
         @case ('queue') { <ri-queue /> }
         @case ('results') { <ri-results /> }
         @case ('automations') { <ri-automations /> }
+        @case ('chats') { <ri-chats /> }
         @case ('comment-png') { <ri-comment-png /> }
         @case ('connections') { <ri-connections /> }
         @case ('settings') { <ri-settings /> }

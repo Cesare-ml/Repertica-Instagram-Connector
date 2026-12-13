@@ -19,6 +19,7 @@ Servono Python 3.11+, Node.js 22+ e [Rust](https://rustup.rs). Per vedere l'app 
 ```bash
 python -m unittest discover -s tests     # motore (alcuni usano Node per il cloud)
 node --test cloud/test/publisher.test.mjs
+node --test inbox/test/chats.test.mjs inbox/test/access.test.mjs
 cd app && npm run test:unit
 cd app/src-tauri && cargo test
 ```

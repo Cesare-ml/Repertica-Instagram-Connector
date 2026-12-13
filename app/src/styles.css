@@ -24,7 +24,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; background: var(--paper); }
 ri-root { display: block; height: 100%; }
-ri-schedule, ri-profile, ri-overview, ri-new-post, ri-queue, ri-results, ri-settings, ri-post-detail, ri-automations, ri-automation-editor { display: block; min-height: 0; }
+ri-schedule, ri-profile, ri-overview, ri-new-post, ri-queue, ri-results, ri-chats, ri-settings, ri-post-detail, ri-automations, ri-automation-editor { display: block; min-height: 0; }
 ri-new-post { height: 100%; }
 ri-backup-card, ri-brand-card { display: block; }
 ri-automation-editor { height: 100%; }
@@ -61,6 +61,8 @@ button { font: inherit; color: inherit; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #888; }
 .dot-ok { background: #62c58a; }
 .dot-bad { background: #e57b6f; }
+/* The smallest window (640 px tall): every section of the side menu still fits. */
+@media (max-height: 700px) { .side { padding-block: 12px; } .brand { padding-bottom: 10px; } .nav { padding-block: 7px; } }
 .main { min-width: 0; min-height: 0; overflow: hidden; }
 /* A custom element is inline by default: without this the views get no height, so nothing inside could scroll on its own. */
 .main > * { display: block; height: 100%; min-height: 0; }

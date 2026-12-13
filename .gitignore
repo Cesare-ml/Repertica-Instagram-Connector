@@ -10,6 +10,8 @@ local-data/
 cloud/.wrangler/
 releases/
 cloud/wrangler.*.toml
+inbox/.wrangler/
+inbox/wrangler.*.toml
 app/src-tauri/resources/
 AGENTS.local.md
 dist/

@@ -12,7 +12,7 @@ import type {
   PostDetail, QueueData, QueueOutcome, ResultsData, Snapshot, Accounts,
 } from './models';
 
-export type View = 'overview' | 'new-post' | 'schedule' | 'profile' | 'automations' | 'queue' | 'results' | 'comment-png' | 'connections' | 'settings';
+export type View = 'overview' | 'new-post' | 'schedule' | 'profile' | 'automations' | 'queue' | 'results' | 'chats' | 'comment-png' | 'connections' | 'settings';
 /** The automation open in its editor: its id, 'new' for one not saved yet, null for the list. */
 export type AutomationRef = string | null;
 export type ToastKind = 'ok' | 'bad' | 'info';

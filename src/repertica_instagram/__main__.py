@@ -18,6 +18,7 @@ from .service import select_entries, summarize_schedule
 from .settings import Settings
 from .mcp import serve, TOOLS, HUMAN_ONLY
 from .cloud_setup import switch_off, switch_on
+from . import inbox_setup
 from . import accounts, backup, paths
 from .analytics import format_balance, format_report
 from .notify import notifier_from_env
@@ -203,6 +204,8 @@ def main(argv=None):
     commands.add_parser('automations-resume',help='End the general pause (comments written meanwhile get no answer)')
     commands.add_parser('cloud-setup',help='Human-only: publish from Cloudflare, so the PC can be off')
     commands.add_parser('cloud-off',help='Human-only: go back to publishing from the PC')
+    commands.add_parser('inbox-setup',help='Human-only: copy the Instagram chats to your Cloudflare, for you and your AI assistant (read-only)')
+    commands.add_parser('inbox-off',help='Human-only: delete the copied chats and switch the chat service off')
     commands.add_parser('add-account',help='Human-only: connect one more Instagram account')
     commands.add_parser('accounts',help='List the connected accounts')
     args=parser.parse_args(argv)
@@ -214,6 +217,18 @@ def main(argv=None):
             if not settings.account:
                 settings=accounts.choose_account(settings,ask=input,say=print)
             return 0 if switch(Service(settings)) else 1
+        if args.command in ('inbox-setup','inbox-off'):
+            require_terminal('Le chat',both=True)
+            switch=inbox_setup.switch_on if args.command=='inbox-setup' else inbox_setup.switch_off
+            settings=Settings.from_env()
+            if not settings.account:
+                settings=accounts.choose_account(settings,ask=input,say=print)
+            service=Service(settings)
+            if not switch(service):
+                return 1
+            if args.command=='inbox-setup':
+                inbox_setup.show_access(service)
+            return 0
         if args.command=='add-account':
             require_terminal('Il collegamento di un account',both=True)
             os.environ.pop('REPERTICA_ACCOUNT',None)

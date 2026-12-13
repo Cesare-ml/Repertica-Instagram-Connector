@@ -56,6 +56,16 @@ def prepare_cloud_dir(target: Path) -> None:
         shutil.copytree(resources() / 'cloud', target, dirs_exist_ok=True)
 
 
+def inbox_dir() -> Path:
+    """The folder the chat service is published from."""
+    return (home() if frozen() else resources()) / 'inbox'
+
+
+def prepare_inbox_dir(target: Path) -> None:
+    if frozen():
+        shutil.copytree(resources() / 'inbox', target, dirs_exist_ok=True)
+
+
 def background_engine() -> Path:
     """The program the periodic check runs. On Windows the packed app has a second one that opens no window."""
     program = Path(sys.executable)
