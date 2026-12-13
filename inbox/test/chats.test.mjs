@@ -85,6 +85,28 @@ test('many chats are copied over several runs, each within the limits of the fre
   assert.ok(runs <= 6, `runs ${runs}`);
 });
 
+test('conversations are read two at a time, and one failure keeps what was read beside it', async () => {
+  const chats = Array.from({ length: 6 }, (_, i) => chat(`p${i}`, [message('them', `ciao ${i}`, (i + 1) * 60)]));
+  const env = environment();
+  const insta = fakeInstagram({ chats });
+  let open = 0;
+  let most = 0;
+  const fetcher = async (url, options) => {
+    if (!new URL(url).pathname.endsWith('/conversations')) {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      open -= 1;
+      if (new URL(url).pathname.endsWith('/p3')) throw new TypeError('network down');
+    }
+    return insta.fetcher(url, options);
+  };
+  const outcome = await syncChats(env, { ...insta, fetcher });
+  assert.equal(most, 2);
+  assert.match(outcome.error, /Connessione a Meta/);
+  assert.deepEqual(rows(env, 'chats').map((row) => row.id).sort(), ['p0', 'p1', 'p2']);
+});
+
 test('more new chats than one run can read are picked up by the next ones', async () => {
   const { env, insta, world } = await setup([chat('old', [message('them', 'vecchio', 5 * HOUR)])]);
   for (let i = 0; i < 60; i += 1) world.chats.push(chat(`n${i}`, [message('them', 'nuovo', 600 + i)]));

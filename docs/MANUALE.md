@@ -374,7 +374,7 @@ Alcune frasi dell'app dicono ancora «con il PC acceso»: a cloud attivo non val
 
 Facoltativo, sul piano gratuito di Cloudflare. Serve Node.js. Nell'app: voce **Chat → Attiva le chat** (oppure `repertica-instagram inbox-setup` in un terminale, con la frase `ATTIVA CHAT`; alla fine il terminale mostra indirizzo e codice per l'assistente). Il programma pubblica nel tuo Cloudflare un secondo servizio, `repertica-chats` (cartella `inbox/`), separato da quello che pubblica i post.
 
-**Che cosa fa.** Ogni 5 minuti copia le conversazioni con la Conversations API di Meta. Non le segna come lette e non può inviare nulla: verso Instagram fa solo richieste di lettura.
+**Che cosa fa.** Ogni 5 minuti copia le conversazioni con la Conversations API di Meta. Non le segna come lette e non può inviare nulla: verso Instagram fa solo richieste di lettura. L'assistente legge sempre la copia, senza aspettare Instagram: può essere indietro di qualche minuto, e la risposta dice quando è stata fatta. La prima copia di un profilo con molte chat richiede più giri.
 
 **Le liste.**
 
@@ -406,7 +406,7 @@ Le attività di ChatGPT girano al massimo una volta l'ora. OpenAI non documenta 
 
 **Che cosa resta nel cloud.** I testi per 90 giorni; nome utente, etichetta e promemoria di ogni chat finché non spegni. **Spegni le chat** (o `inbox-off`, frase `SPEGNI CHAT`) cancella tutto, scollega gli assistenti e sovrascrive i segreti del servizio. Per eliminare anche il Worker e il database usa il pannello Cloudflare.
 
-**Verificato:** con un Instagram finto e il codice del servizio eseguito in locale; lettura di prova delle conversazioni da un account vero con il login unificato. **Non ancora verificato:** il servizio pubblicato su un Cloudflare vero, il collegamento da ChatGPT e Claude, l'Instagram Login.
+**Verificato:** con un Instagram finto e il codice del servizio eseguito in locale; il servizio pubblicato su un Cloudflare vero con un account vero (login unificato); il collegamento da Claude. **Non ancora verificato:** il collegamento da ChatGPT, le attività programmate di un assistente, l'Instagram Login.
 
 ## L'app sul Mac
 

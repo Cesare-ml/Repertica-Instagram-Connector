@@ -6,12 +6,10 @@ import { answer } from './mcp.js';
 import { metaReader } from './meta.js';
 import * as oauth from './oauth.js';
 import { getChat, listChats, markChat, status } from './store.js';
-import { readState, syncChats, writeState } from './sync.js';
+import { syncChats, writeState } from './sync.js';
 
 // Not exported: Cloudflare's local runtime refuses an entry file that exports anything but functions.
 const PROTOCOL = 1;
-/** An assistant that asks gets the chats as they are now, unless they were read this recently. */
-const FRESH_SECONDS = 120;
 const MAX_BODY = 20_000;
 
 const json = (body, statusCode = 200) =>
@@ -21,12 +19,6 @@ async function ownerAllowed(request, env) {
   const key = env.INBOX_KEY || '';
   if (key.length < 32) return false;
   return oauth.sameText(request.headers.get('Authorization') || '', `Bearer ${key}`);
-}
-
-async function refreshIfOld(env, options, now) {
-  const sync = await readState(env.DB, 'sync', {});
-  if (now - (sync.tried_at || 0) < FRESH_SECONDS) return;
-  await syncChats(env, options);
 }
 
 async function owner(request, env, pathname, options, now) {
@@ -66,7 +58,7 @@ async function owner(request, env, pathname, options, now) {
   return json({ error: 'non trovato' }, 404);
 }
 
-async function assistant(request, env, url, options, now) {
+async function assistant(request, env, url, now) {
   if (!(await oauth.signedIn(env, request, now))) {
     return new Response(JSON.stringify({ error: 'invalid_token' }), {
       status: 401,
@@ -85,7 +77,8 @@ async function assistant(request, env, url, options, now) {
   } catch {
     return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400);
   }
-  if (message?.method === 'tools/call') await refreshIfOld(env, options, now);
+  // An assistant is answered from the copy, never made to wait for Instagram: a reading can take more than a minute,
+  // longer than an assistant waits. The five-minute schedule keeps the copy fresh.
   const reply = await answer(env, message, now);
   return reply ? json(reply) : new Response(null, { status: 202 });
 }
@@ -97,7 +90,7 @@ export async function handle(request, env, options = {}) {
   const get = request.method === 'GET';
   const post = request.method === 'POST';
   try {
-    if (pathname === '/mcp') return await assistant(request, env, url, options, now);
+    if (pathname === '/mcp') return await assistant(request, env, url, now);
     if (pathname.startsWith('/v1/')) {
       if (!(await ownerAllowed(request, env))) return json({ error: 'non autorizzato' }, 401);
       return await owner(request, env, pathname, options, now);
