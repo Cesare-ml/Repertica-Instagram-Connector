@@ -23,6 +23,8 @@ INBOX_DIR = paths.inbox_dir()
 NAME = 'repertica-chats'
 ON_PHRASE = 'ATTIVA CHAT'
 OFF_PHRASE = 'SPEGNI CHAT'
+SEND_PHRASE = 'ATTIVA INVIO'
+SEND_OFF_PHRASE = 'SPEGNI INVIO'
 
 
 def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.sleep, which=shutil.which,
@@ -42,13 +44,16 @@ def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.s
     say(' 1. si apre il browser per entrare nel tuo Cloudflare (premi "Allow");')
     say(' 2. pubblico un servizio a parte, piano gratuito, con un suo database;')
     say(' 3. il token di Instagram viene salvato lì, tra i segreti di Cloudflare;')
-    say(' 4. ogni 5 minuti le chat vengono copiate nel database (restano 90 giorni). Niente viene inviato.')
+    say(' 4. ogni 5 minuti le chat vengono copiate nel database (restano 90 giorni).')
     say('Sono messaggi di altre persone: stanno nel tuo Cloudflare e, se colleghi un assistente IA, le legge anche')
     say('il servizio che lo gestisce (per ChatGPT è OpenAI).')
     say('')
     if ask(f'Per procedere scrivi {ON_PHRASE} e premi Invio: ').strip() != ON_PHRASE:
         say('Annullato: non è cambiato nulla.')
         return False
+    base = service.store.base
+    previous = inbox.read_config(base) if inbox.enabled(base) else None
+    send = _choose_sending(bool(previous and previous['send']), say, ask)
 
     paths.prepare_inbox_dir(INBOX_DIR)
     _wrangler(run, npx, ['login'], 'l\'accesso a Cloudflare', INBOX_DIR)
@@ -64,14 +69,13 @@ def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.s
         url = ask('Incolla qui l\'indirizzo che finisce con .workers.dev mostrato sopra: ').strip()
 
     # Switching on again (an update, a new token) keeps the same secrets: connected assistants stay connected.
-    base = service.store.base
-    previous = inbox.read_config(base) if inbox.enabled(base) else None
     key = previous['key'] if previous else new_secret(32)
     password = previous['password'] if previous else new_secret(24)
     values = {
         'INBOX_KEY': key, 'INBOX_PASSWORD': password, 'IG_ACCESS_TOKEN': settings.access_token,
         'IG_USER_ID': settings.ig_user_id, 'IG_EXPECTED_USERNAME': settings.expected_username,
         'IG_API_MODE': settings.api_mode, 'IG_GRAPH_VERSION': settings.graph_version, 'TIMEZONE': settings.timezone,
+        'INBOX_SEND': 'on' if send else 'off',
     }
     _wrangler(run, npx, ['secret', 'bulk', *config], 'il salvataggio delle chiavi', INBOX_DIR,
               input=json.dumps(values), text=True, encoding='utf-8')
@@ -89,8 +93,11 @@ def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.s
     if account.lower() != settings.expected_username.lower():
         raise ValueError(f'Il servizio vede l\'account @{account} invece di @{settings.expected_username}: non attivo nulla.')
 
-    inbox.write_config(base, url, key, password)
+    inbox.write_config(base, url, key, password, send)
     client.start()
+    if send:
+        say('Invio acceso. Perché un assistente possa usarlo, scollega il connettore e ricollegalo: la pagina che si')
+        say('apre deve dire che può inviare risposte.')
     say('Leggo le chat per la prima volta...')
     try:
         found = client.sync()
@@ -103,6 +110,18 @@ def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.s
         say(f'Fatto: {found["counts"]["all"]} chat lette' + ('.' if found.get('complete') else
                                                               ', le altre arrivano nei prossimi minuti.'))
     return True
+
+
+def _choose_sending(on: bool, say, ask) -> bool:
+    """Sending stays as it was unless the owner types the phrase that changes it (the app's button types neither)."""
+    say('')
+    if on:
+        say('L\'invio delle risposte è ACCESO.')
+        return ask(f'Per spegnerlo scrivi {SEND_OFF_PHRASE}; per lasciarlo acceso premi Invio: ').strip() != SEND_OFF_PHRASE
+    say('INVIO DELLE RISPOSTE: spento. Acceso, un assistente che colleghi può inviare messaggi a tuo nome, solo in')
+    say('chat esistenti ed entro 24 ore dal loro ultimo messaggio. Un messaggio inviato non si ritira.')
+    say('Si accende solo dal terminale.')
+    return ask(f'Per accenderlo scrivi {SEND_PHRASE}; altrimenti premi Invio: ').strip() == SEND_PHRASE
 
 
 def show_access(service, say=print) -> None:
@@ -136,7 +155,7 @@ def switch_off(service, *, say=print, ask=input, run=subprocess.run, which=shuti
     paths.prepare_inbox_dir(INBOX_DIR)
     database, config = _prepare_config(run, npx, service.settings.account, INBOX_DIR, NAME)
     # Overwritten rather than deleted: with these values nothing can be read and nobody can sign in.
-    blank = {name: 'spento' for name in ('IG_ACCESS_TOKEN', 'INBOX_PASSWORD', 'INBOX_KEY')}
+    blank = {name: 'spento' for name in ('IG_ACCESS_TOKEN', 'INBOX_PASSWORD', 'INBOX_KEY', 'INBOX_SEND')}
     _wrangler(run, npx, ['secret', 'bulk', *config], 'la rimozione delle chiavi', INBOX_DIR,
               input=json.dumps(blank), text=True, encoding='utf-8')
     inbox.config_path(base).unlink()

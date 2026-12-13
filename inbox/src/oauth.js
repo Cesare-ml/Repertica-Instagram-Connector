@@ -2,6 +2,8 @@
 // owner types their access code on the page below, and the assistant gets tokens that open the MCP server and nothing
 // else. Registration alone gives no access; codes and tokens are stored only as hashes.
 export const SCOPE = 'inbox';
+/** Off unless the owner switched sending on when activating (inbox-setup). */
+export const sendingOn = (env) => env.INBOX_SEND === 'on';
 const CODE_SECONDS = 300;
 const ACCESS_SECONDS = 3600;
 const REFRESH_SECONDS = 90 * 86400;       // renewed at every use: unused for this long, the owner signs in again
@@ -140,7 +142,9 @@ function form(env, params, client, message = '') {
     .map((name) => `<input type="hidden" name="${name}" value="${escape(params[name])}">`).join('');
   return page(`<h1>Collegare un assistente alle tue chat</h1>
 <p>Stai per dare a <b>${escape(host)}</b>${client.name ? ` (si presenta come «${escape(client.name)}»)` : ''} l'accesso alle chat di
-<b>@${escape(env.IG_EXPECTED_USERNAME || '')}</b>: può <b>leggerle</b> e mettere le tue etichette. Non può inviare messaggi.</p>
+<b>@${escape(env.IG_EXPECTED_USERNAME || '')}</b>: ${sendingOn(env)
+    ? 'può <b>leggerle</b>, mettere le tue etichette e <b>inviare risposte a tuo nome</b>. Un messaggio inviato non si ritira.'
+    : 'può <b>leggerle</b> e mettere le tue etichette. Non può inviare messaggi.'}</p>
 <p>Continua solo se hai avviato tu questo collegamento adesso.</p>
 ${message ? `<p class="bad">${escape(message)}</p>` : ''}
 <form method="post" action="/authorize">${hidden}
@@ -167,6 +171,8 @@ export async function authorizeSubmit(env, url, text, now) {
   const code = random();
   await env.DB.prepare('INSERT INTO oauth_codes(hash,client_id,redirect_uri,challenge,expires_at) VALUES(?1,?2,?3,?4,?5)')
     .bind(await hash(code), client.id, params.redirect_uri, params.code_challenge, now + CODE_SECONDS).run();
+  // The owner just accepted a page that says this assistant may send: remember it for this assistant only.
+  if (sendingOn(env)) await env.DB.prepare('INSERT OR IGNORE INTO oauth_send(client_id) VALUES(?1)').bind(client.id).run();
   const back = new URL(params.redirect_uri);
   back.searchParams.set('code', code);
   if (params.state != null) back.searchParams.set('state', params.state);
@@ -207,16 +213,20 @@ export async function token(env, text, now) {
   return refuse('unsupported_grant_type', 'Tipo di richiesta non ammesso');
 }
 
+/** Who is asking: null when not signed in; `send` only if sending is on and was accepted for this assistant. */
 export async function signedIn(env, request, now) {
   const header = request.headers.get('Authorization') || '';
-  if (!header.startsWith('Bearer ')) return false;
-  const row = await env.DB.prepare("SELECT 1 AS ok FROM oauth_tokens WHERE hash=?1 AND kind='access' AND expires_at>?2")
+  if (!header.startsWith('Bearer ')) return null;
+  const row = await env.DB.prepare("SELECT client_id FROM oauth_tokens WHERE hash=?1 AND kind='access' AND expires_at>?2")
     .bind(await hash(header.slice(7)), now).first();
-  return Boolean(row);
+  if (!row) return null;
+  const send = sendingOn(env)
+    && Boolean(await env.DB.prepare('SELECT 1 AS ok FROM oauth_send WHERE client_id=?1').bind(row.client_id).first());
+  return { client: row.client_id, send };
 }
 
 export async function revokeAll(env) {
-  for (const table of ['oauth_tokens', 'oauth_codes', 'oauth_clients']) await env.DB.prepare(`DELETE FROM ${table}`).run();
+  for (const table of ['oauth_tokens', 'oauth_codes', 'oauth_clients', 'oauth_send']) await env.DB.prepare(`DELETE FROM ${table}`).run();
 }
 
 /** How many assistants can still get in. */

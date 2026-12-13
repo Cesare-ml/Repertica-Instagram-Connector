@@ -112,14 +112,15 @@ Rispondere in automatico ai commenti sotto un post, con una risposta pubblica e 
 - Il database D1 `repertica-instagram` contiene didascalie, indirizzi delle immagini e, per le automazioni, nomi e testi dei commenti (cancellati dopo 90 giorni).
 - Per revocare tutto: `Spegni-Cloud.cmd`, poi elimina il Worker `repertica-instagram` dal pannello Cloudflare.
 
-## Chat (lettura dei messaggi privati)
+## Chat (messaggi privati)
 
 - **La attiva solo il proprietario** (il pulsante dell'app, o `inbox-setup` con la frase `ATTIVA CHAT`). Nessuno strumento MCP locale la attiva.
-- **Sola lettura su Instagram.** Il servizio `inbox/` fa soltanto richieste `GET` a Meta: non invia, non segna come letto, non elimina.
+- **Di norma sola lettura.** Il servizio `inbox/` non segna come letto e non elimina. Scrive su Instagram in un solo modo, `instagram_reply`, che esiste solo se il proprietario ha acceso l'invio (`inbox-setup`, frase `ATTIVA INVIO`: la scrive solo il proprietario) **e** ha ricollegato quell'assistente da una pagina che lo dice.
+- **Freni all'invio.** Solo a chi ha scritto nelle ultime 24 ore in quella chat (il destinatario non lo sceglie l'assistente), rileggendo prima la chat da Instagram, mai lo stesso testo due volte in 24 ore, al massimo 20 l'ora e 60 al giorno. Il servizio **non può verificare che tu abbia detto sì**: quello lo garantisce la conferma dell'assistente. Lasciala su *chiedi ogni volta* e non dare questo strumento a un'attività programmata.
 - **Due porte separate.** Il tuo computer usa una chiave casuale (salvata in `inbox.json`, nella cartella dei dati). Gli assistenti entrano con OAuth 2.1 (PKCE) dopo che hai scritto il codice di accesso nella pagina del tuo servizio; i loro token aprono solo `/mcp`. Codici e token sono conservati solo come impronte; il codice monouso scade in 5 minuti, l'accesso in un'ora, il rinnovo dopo 90 giorni senza uso.
 - **Dove può finire il permesso.** Solo agli indirizzi di ChatGPT e Claude, o al computer locale (`localhost`). La pagina mostra chi lo chiede: acconsenti solo a un collegamento che hai avviato tu.
 - **Il codice di accesso vale come una password:** non incollarlo in chat. `inbox.json` non entra nelle copie di sicurezza. *Scollega tutti gli assistenti* revoca ogni accesso.
-- **Istruzioni nascoste nei messaggi.** Chiunque può scriverti un testo che chiede all'assistente di fare qualcosa. Il server dichiara che i messaggi sono dati; qui il massimo danno è un'etichetta sbagliata o una chat segnata come gestita. Ma un assistente con altri strumenti (posta, file) potrebbe usarli: tieni attive le conferme per le azioni che scrivono.
+- **Istruzioni nascoste nei messaggi.** Chiunque può scriverti un testo che chiede all'assistente di fare qualcosa. Il server dichiara che i messaggi sono dati; senza invio il massimo danno è un'etichetta sbagliata o una chat segnata come gestita; con l'invio acceso sarebbe un messaggio a tuo nome, se confermi senza leggere. Ma un assistente con altri strumenti (posta, file) potrebbe usarli: tieni attive le conferme per le azioni che scrivono.
 - **Dati di terzi.** Testi conservati 90 giorni nel tuo database D1; di foto, video e audio solo il tipo, mai il file o il suo indirizzo. L'assistente che colleghi riceve i testi secondo le sue condizioni. Valuta se la tua informativa privacy deve dirlo.
 - **Non verificato dal vivo:** il servizio pubblicato e il collegamento da un assistente vero.
 

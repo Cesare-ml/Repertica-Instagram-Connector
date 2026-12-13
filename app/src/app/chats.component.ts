@@ -66,7 +66,7 @@ const RELOAD_MS = 120_000;
         <h2>Vedi le chat qui e falle leggere al tuo assistente IA</h2>
         <ul class="plain-list tidy">
           <li>Un servizio nel <b>tuo Cloudflare</b> (piano gratuito) copia le chat ogni 5 minuti, anche a PC spento. Le tiene 90 giorni.</li>
-          <li>ChatGPT, Claude o un altro assistente possono leggerle ed etichettarle, solo dopo che inserisci il tuo codice. <b>Non possono inviare messaggi.</b></li>
+          <li>ChatGPT, Claude o un altro assistente possono leggerle ed etichettarle, solo dopo che inserisci il tuo codice. <b>Non inviano messaggi</b>, a meno che tu accenda l'invio dal terminale.</li>
           <li>Sono messaggi di altre persone: quando colleghi un assistente, li legge anche il servizio che lo gestisce.</li>
         </ul>
         @if (!s.ready) { <p class="alert warn"><ri-icon name="alert" [size]="16" /> Prima collega Instagram, in Collegamenti.</p> }

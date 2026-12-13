@@ -16,7 +16,7 @@ Il programma gira **sul tuo computer** e usa **i tuoi** account: nessun abboname
 - **Approvazione post per post**: niente esce senza che tu l'abbia visto. Anche «Pubblica subito».
 - **Pubblica anche a computer spento**, se attivi il cloud (sul tuo Cloudflare, piano gratuito).
 - **Risposte automatiche ai commenti**: risposta pubblica e messaggio privato, solo a chi commenta.
-- **Chat**: chi ti ha scritto e aspetta risposta, leggibile anche dal tuo assistente IA (ChatGPT, Claude) a PC spento. Sola lettura: non invia nulla.
+- **Chat**: chi ti ha scritto e aspetta risposta, leggibile anche dal tuo assistente IA (ChatGPT, Claude) a PC spento. Di norma sola lettura; se lo accendi, l'assistente invia le risposte che approvi.
 - **Statistiche**: quali formati vengono condivisi e salvati di più.
 - **PNG dei commenti**: trasforma un commento in un'immagine per storie e reel.
 - **Più account**, ognuno con post e coda separati.

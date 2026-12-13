@@ -97,7 +97,9 @@ class Chats(unittest.TestCase):
         sent = json.loads(self.commands[-1][1])
         self.assertEqual((sent['IG_ACCESS_TOKEN'], sent['INBOX_KEY'], sent['INBOX_PASSWORD']), ('FAKE_TOKEN', KEY, PASSWORD))
         self.assertIn('database_name = "repertica-chats"', (self.scratch / 'wrangler.local.toml').read_text(encoding='utf-8'))
-        self.assertEqual(inbox.read_config(self.service.store.base), {'url': PUBLIC, 'key': KEY, 'password': PASSWORD})
+        self.assertEqual(inbox.read_config(self.service.store.base),
+                         {'url': PUBLIC, 'key': KEY, 'password': PASSWORD, 'send': False})
+        self.assertEqual(sent['INBOX_SEND'], 'off')
         said = '\n'.join(self.said)
         self.assertIn('8 chat lette', said)
         self.assertNotIn('FAKE_TOKEN', said)
@@ -117,6 +119,26 @@ class Chats(unittest.TestCase):
                               which=lambda _: 'npx', factory=self.client,
                               new_secret=lambda size: self.fail('the secrets already exist'))
         self.assertEqual(json.loads(self.commands[-1][1])['INBOX_PASSWORD'], PASSWORD)
+
+    def test_sending_is_switched_on_and_off_only_by_its_own_phrase(self):
+        def activate(*answers):
+            replies = iter(answers)
+            self.commands.clear()
+            self.assertTrue(inbox_setup.switch_on(self.service, say=self.said.append, ask=lambda _: next(replies),
+                                                  run=self.wrangler, which=lambda _: 'npx', factory=self.client,
+                                                  new_secret=lambda size: KEY if size == 32 else PASSWORD))
+            return (inbox.read_config(self.service.store.base)['send'],
+                    json.loads(self.commands[-1][1])['INBOX_SEND'])
+
+        self.assertEqual(activate('ATTIVA CHAT', 'si'), (False, 'off'))
+        self.assertEqual(activate('ATTIVA CHAT', 'ATTIVA INVIO'), (True, 'on'))
+        self.assertEqual(activate('ATTIVA CHAT', ''), (True, 'on'), 'an update keeps it')
+        bridge = self.bridge()
+        self.commands.clear()
+        self.call(bridge, 'inbox_start', on=True)          # the app's button types neither phrase
+        bridge.inbox_thread.join(30)
+        self.assertEqual(json.loads(self.commands[-1][1])['INBOX_SEND'], 'on')
+        self.assertEqual(activate('ATTIVA CHAT', 'SPEGNI INVIO'), (False, 'off'))
 
     def test_the_screen_lists_reads_and_marks(self):
         bridge = self.bridge()
@@ -176,7 +198,7 @@ class Chats(unittest.TestCase):
                                                run=self.wrangler, which=lambda _: 'npx', factory=self.client))
         self.assertFalse(inbox.enabled(self.service.store.base))
         self.assertEqual(json.loads(self.commands[-1][1]),
-                         {'IG_ACCESS_TOKEN': 'spento', 'INBOX_PASSWORD': 'spento', 'INBOX_KEY': 'spento'})
+                         {'IG_ACCESS_TOKEN': 'spento', 'INBOX_PASSWORD': 'spento', 'INBOX_KEY': 'spento', 'INBOX_SEND': 'spento'})
 
     def test_switching_off_needs_the_service_to_answer(self):
         self.switch_on()
