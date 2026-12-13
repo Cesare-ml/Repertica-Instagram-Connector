@@ -1,7 +1,8 @@
 # Storia e prossimi passi
 
-## Che cosa c'è (0.16.0)
+## Che cosa c'è (0.17.0)
 
+- Chat di Instagram in sola lettura, nell'app e per un assistente IA, con etichette e promemoria; a computer spento.
 - Storie (foto o video) e «Elimina post».
 - «Nuovo post» nell'app: foto singole, caroselli e reel, anche dal cloud.
 - Copia di sicurezza giornaliera con ripristino; nome e logo personali sulle slide.
