@@ -112,6 +112,17 @@ Rispondere in automatico ai commenti sotto un post, con una risposta pubblica e 
 - Il database D1 `repertica-instagram` contiene didascalie, indirizzi delle immagini e, per le automazioni, nomi e testi dei commenti (cancellati dopo 90 giorni).
 - Per revocare tutto: `Spegni-Cloud.cmd`, poi elimina il Worker `repertica-instagram` dal pannello Cloudflare.
 
+## Chat (lettura dei messaggi privati)
+
+- **La attiva solo il proprietario** (il pulsante dell'app, o `inbox-setup` con la frase `ATTIVA CHAT`). Nessuno strumento MCP locale la attiva.
+- **Sola lettura su Instagram.** Il servizio `inbox/` fa soltanto richieste `GET` a Meta: non invia, non segna come letto, non elimina.
+- **Due porte separate.** Il tuo computer usa una chiave casuale (salvata in `inbox.json`, nella cartella dei dati). Gli assistenti entrano con OAuth 2.1 (PKCE) dopo che hai scritto il codice di accesso nella pagina del tuo servizio; i loro token aprono solo `/mcp`. Codici e token sono conservati solo come impronte; il codice monouso scade in 5 minuti, l'accesso in un'ora, il rinnovo dopo 90 giorni senza uso.
+- **Dove può finire il permesso.** Solo agli indirizzi di ChatGPT e Claude, o al computer locale (`localhost`). La pagina mostra chi lo chiede: acconsenti solo a un collegamento che hai avviato tu.
+- **Il codice di accesso vale come una password:** non incollarlo in chat. `inbox.json` non entra nelle copie di sicurezza. *Scollega tutti gli assistenti* revoca ogni accesso.
+- **Istruzioni nascoste nei messaggi.** Chiunque può scriverti un testo che chiede all'assistente di fare qualcosa. Il server dichiara che i messaggi sono dati; qui il massimo danno è un'etichetta sbagliata o una chat segnata come gestita. Ma un assistente con altri strumenti (posta, file) potrebbe usarli: tieni attive le conferme per le azioni che scrivono.
+- **Dati di terzi.** Testi conservati 90 giorni nel tuo database D1; di foto, video e audio solo il tipo, mai il file o il suo indirizzo. L'assistente che colleghi riceve i testi secondo le sue condizioni. Valuta se la tua informativa privacy deve dirlo.
+- **Non verificato dal vivo:** il servizio pubblicato e il collegamento da un assistente vero.
+
 ## Copia di sicurezza (v0.15.0)
 
 - Copia l'archivio (database, immagini, video) in una cartella scelta dall'utente; **non** copia `.env`, `account.env` né `cloud.json`.

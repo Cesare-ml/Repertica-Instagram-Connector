@@ -30,6 +30,7 @@ from pathlib import Path
 from . import __version__, accounts
 from .gui_archive import ArchiveMixin
 from .gui_automations import AutomationsMixin
+from .gui_inbox import InboxMixin
 from .gui_new_post import NewPostMixin
 from .gui_results import ResultsMixin
 from .gui_setup import SetupMixin
@@ -71,7 +72,7 @@ def excerpt_of(caption: str, title: str, limit: int = 140) -> str:
     return ' '.join(lines)[:limit]
 
 
-class Bridge(AutomationsMixin, ResultsMixin, SetupMixin, NewPostMixin, ArchiveMixin):
+class Bridge(AutomationsMixin, ResultsMixin, SetupMixin, NewPostMixin, ArchiveMixin, InboxMixin):
     def __init__(self, service: Service, now=None):
         self.service = service
         self._main = service            # the account in .env; the others are opened from it

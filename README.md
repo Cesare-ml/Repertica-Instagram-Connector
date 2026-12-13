@@ -16,6 +16,7 @@ Il programma gira **sul tuo computer** e usa **i tuoi** account: nessun abboname
 - **Approvazione post per post**: niente esce senza che tu l'abbia visto. Anche «Pubblica subito».
 - **Pubblica anche a computer spento**, se attivi il cloud (sul tuo Cloudflare, piano gratuito).
 - **Risposte automatiche ai commenti**: risposta pubblica e messaggio privato, solo a chi commenta.
+- **Chat**: chi ti ha scritto e aspetta risposta, leggibile anche dal tuo assistente IA (ChatGPT, Claude) a PC spento. Sola lettura: non invia nulla.
 - **Statistiche**: quali formati vengono condivisi e salvati di più.
 - **PNG dei commenti**: trasforma un commento in un'immagine per storie e reel.
 - **Più account**, ognuno con post e coda separati.
@@ -59,7 +60,9 @@ Quando esce una versione nuova, l'app te lo segnala in basso a sinistra. Premend
 
 ## Privacy
 
-Token e chiavi restano in un file sul tuo computer e, se attivi il cloud, nei segreti del tuo Cloudflare. Il progetto non ha un proprio server e non raccoglie dati. L'unica richiesta fatta di sua iniziativa fuori dai tuoi account è il controllo anonimo degli aggiornamenti su GitHub. Dettagli in [SECURITY.md](SECURITY.md).
+Token e chiavi restano in un file sul tuo computer e, se attivi il cloud o le chat, nei segreti del tuo Cloudflare. Il progetto non ha un proprio server e non raccoglie dati. L'unica richiesta fatta di sua iniziativa fuori dai tuoi account è il controllo anonimo degli aggiornamenti su GitHub. Dettagli in [SECURITY.md](SECURITY.md).
+
+Se attivi le **Chat**, i messaggi privati che ricevi vengono copiati in un database nel tuo Cloudflare e, quando colleghi un assistente IA, li legge anche il servizio che lo gestisce. Sono dati di altre persone: valuta se la tua informativa deve dirlo.
 
 ## Per chi sviluppa
 
@@ -67,11 +70,11 @@ Token e chiavi restano in un file sul tuo computer e, se attivi il cloud, nei se
 - [docs/MANUALE.md](docs/MANUALE.md): manuale tecnico completo, comandi e strumenti MCP.
 - [docs/APP.md](docs/APP.md): le schermate dell'app. [docs/ROADMAP.md](docs/ROADMAP.md): la storia delle versioni.
 
-Struttura: `app/` interfaccia (Tauri + Angular) · `src/` motore (Python) · `cloud/` servizio facoltativo (Cloudflare Worker).
+Struttura: `app/` interfaccia (Tauri + Angular) · `src/` motore (Python) · `cloud/` e `inbox/` servizi facoltativi (Cloudflare Worker: pubblicazione e chat).
 
 ## English
 
-A desktop app (Windows, macOS) for artists to plan, review and publish Instagram photos, carousels and reels through Meta's official API, with an approval step for every post, optional publishing from your own Cloudflare account while your computer is off, comment auto-replies and insights. Everything runs on your computer with your own Meta app and Cloudflare account. The interface is currently in Italian; contributions to translate it are welcome.
+A desktop app (Windows, macOS) for artists to plan, review and publish Instagram photos, carousels and reels through Meta's official API, with an approval step for every post, optional publishing from your own Cloudflare account while your computer is off, comment auto-replies, insights and a read-only view of your direct messages that your AI assistant can query through your own Cloudflare account. Everything runs on your computer with your own Meta app and Cloudflare account. The interface is currently in Italian; contributions to translate it are welcome.
 
 ## Licenza
 

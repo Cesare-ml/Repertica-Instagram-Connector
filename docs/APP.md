@@ -54,6 +54,10 @@ Per toglierla: *Impostazioni → App → Repertica Instagram → Disinstalla*. N
   - Un post che ha già un'automazione attiva o in pausa è segnato nell'elenco («in uso da…»): ne può funzionare una sola per post.
 - **Impostazioni** — dove sta il motore, come lavorano insieme app e attività di Windows, i messaggi del motore se qualcosa non va, «Riavvia il motore».
 
+### Chat
+
+Chi ti ha scritto su Instagram e aspetta risposta: liste (da rispondere, reazioni e storie, clienti e preventivi, tutte, ignorate), la conversazione, le etichette **Cliente / Preventivo / Ignora**, **Gestita** e un promemoria. Da qui non si invia nulla. La prima volta si preme **Attiva le chat**; sotto, *Collega un assistente IA* dà indirizzo e codice per ChatGPT o Claude. Dettagli nel [manuale](MANUALE.md), sezione 5-nonies.
+
 ### PNG commenti (v0.11.0)
 
 Scrivi un commento (o premi **Mostra i commenti** su un tuo post e cliccane uno), scegli formato (panoramico 1200×400, quadrato, post 4:5, story 9:16), colore, grandezza del testo, righe e come mostrare il nome (oscurato in parte, intero, anonimo), eventualmente una foto profilo, poi **Salva PNG**. Spuntando più commenti ne salvi uno per immagine in una cartella. Lo sfondo attorno alla scheda è trasparente. I commenti letti da Instagram non vengono conservati. L'app ricorda l'ultimo aspetto usato.

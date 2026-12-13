@@ -24,6 +24,7 @@
 
 ## Idee per il futuro
 
+- Chat: preparare una risposta con l'assistente e inviarla solo dopo la tua conferma (oggi le chat sono in sola lettura).
 - Approvare i post dal telefono.
 - Interfaccia in inglese e in altre lingue.
 - Risposte ai commenti immediate, con i webhook di Meta.

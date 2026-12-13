@@ -1,0 +1,15 @@
+name = "repertica-chats"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Its own database, apart from the one that publishes: it holds private messages. The activation finds it by name in
+# your own Cloudflare (or creates it) and writes the real id into a local copy of this file, which stays on your computer.
+[[d1_databases]]
+binding = "DB"
+database_name = "repertica-chats"
+database_id = "00000000-0000-0000-0000-000000000000"

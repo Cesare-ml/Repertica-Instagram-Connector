@@ -1,0 +1,144 @@
+"""Switching the Instagram chats on and off. Human-only: the owner runs it, logs in to Cloudflare in their browser,
+and the Instagram token goes from their ``.env`` straight to Cloudflare's secret store (through standard input:
+never on screen, never in a file, never on a command line).
+
+The chats have their own Worker and database (inbox/), apart from the one that publishes: they hold other people's
+private messages, and a fault there must never touch the publishing.
+"""
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from . import inbox, paths
+from .cloud_setup import _address, _prepare_config, _wrangler, find_npx
+
+INBOX_DIR = paths.inbox_dir()
+NAME = 'repertica-chats'
+ON_PHRASE = 'ATTIVA CHAT'
+OFF_PHRASE = 'SPEGNI CHAT'
+
+
+def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.sleep, which=shutil.which,
+              factory=inbox.InboxClient, new_secret=None) -> bool:
+    new_secret = new_secret or secrets.token_urlsafe
+    settings = service.settings
+    if not (settings.meta_ready() and settings.expected_username):
+        raise ValueError('Prima collega Instagram')
+    npx = find_npx(which)
+    if not npx:
+        raise ValueError('Serve Node.js (nodejs.org): non lo trovo su questo PC')
+
+    say('LE CHAT DI INSTAGRAM, LEGGIBILI DA TE E DAL TUO ASSISTENTE')
+    say('')
+    say(f'Account Instagram: @{settings.expected_username}')
+    say('Cosa succede:')
+    say(' 1. si apre il browser per entrare nel tuo Cloudflare (premi "Allow");')
+    say(' 2. pubblico un servizio a parte, piano gratuito, con un suo database;')
+    say(' 3. il token di Instagram viene salvato lì, tra i segreti di Cloudflare;')
+    say(' 4. ogni 5 minuti le chat vengono copiate nel database (restano 90 giorni). Niente viene inviato.')
+    say('Sono messaggi di altre persone: stanno nel tuo Cloudflare e, se colleghi un assistente IA, le legge anche')
+    say('il servizio che lo gestisce (per ChatGPT è OpenAI).')
+    say('')
+    if ask(f'Per procedere scrivi {ON_PHRASE} e premi Invio: ').strip() != ON_PHRASE:
+        say('Annullato: non è cambiato nulla.')
+        return False
+
+    paths.prepare_inbox_dir(INBOX_DIR)
+    _wrangler(run, npx, ['login'], 'l\'accesso a Cloudflare', INBOX_DIR)
+    database, config = _prepare_config(run, npx, settings.account, INBOX_DIR, NAME)
+    _wrangler(run, npx, ['d1', 'execute', database, '--remote', '--yes', '--file', 'schema.sql', *config],
+              'la preparazione del database', INBOX_DIR)
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder) / 'deploy.ndjson'
+        _wrangler(run, npx, ['deploy', *config], 'la pubblicazione del programma', INBOX_DIR,
+                  env={**os.environ, 'WRANGLER_OUTPUT_FILE_PATH': str(output)})
+        url = _address(output)
+    if not url:
+        url = ask('Incolla qui l\'indirizzo che finisce con .workers.dev mostrato sopra: ').strip()
+
+    # Switching on again (an update, a new token) keeps the same secrets: connected assistants stay connected.
+    base = service.store.base
+    previous = inbox.read_config(base) if inbox.enabled(base) else None
+    key = previous['key'] if previous else new_secret(32)
+    password = previous['password'] if previous else new_secret(24)
+    values = {
+        'INBOX_KEY': key, 'INBOX_PASSWORD': password, 'IG_ACCESS_TOKEN': settings.access_token,
+        'IG_USER_ID': settings.ig_user_id, 'IG_EXPECTED_USERNAME': settings.expected_username,
+        'IG_API_MODE': settings.api_mode, 'IG_GRAPH_VERSION': settings.graph_version, 'TIMEZONE': settings.timezone,
+    }
+    _wrangler(run, npx, ['secret', 'bulk', *config], 'il salvataggio delle chiavi', INBOX_DIR,
+              input=json.dumps(values), text=True, encoding='utf-8')
+
+    say('Controllo che il servizio veda il tuo account...')
+    client = factory(url, key)
+    for attempt in range(12):
+        try:
+            account = client.check()['account']
+            break
+        except inbox.InboxError as exc:             # a new address takes a little to answer
+            if attempt == 11:
+                raise ValueError(f'Il servizio delle chat non risponde come previsto: {exc}') from exc
+            sleep(5)
+    if account.lower() != settings.expected_username.lower():
+        raise ValueError(f'Il servizio vede l\'account @{account} invece di @{settings.expected_username}: non attivo nulla.')
+
+    inbox.write_config(base, url, key, password)
+    client.start()
+    say('Leggo le chat per la prima volta...')
+    try:
+        found = client.sync()
+    except inbox.InboxError as exc:
+        say(f'Attivato, ma la prima lettura non è riuscita ({exc}). Riprova da solo entro 5 minuti.')
+        return True
+    if found.get('error'):
+        say(f'Attivato, ma Instagram ha rifiutato la lettura: {found["error"]}')
+    else:
+        say(f'Fatto: {found["counts"]["all"]} chat lette' + ('.' if found.get('complete') else
+                                                              ', le altre arrivano nei prossimi minuti.'))
+    return True
+
+
+def show_access(service, say=print) -> None:
+    """What the owner needs to sign an assistant in. Only for their own terminal: never the app's log."""
+    config = inbox.read_config(service.store.base)
+    say(f'\nPer collegare un assistente IA (ChatGPT, Claude), aggiungi un connettore personalizzato con:\n'
+        f'  indirizzo: {config["url"]}/mcp\n'
+        f'  codice di accesso: {config["password"]}\n'
+        'Il codice è come una password: scrivilo solo nella pagina che si apre, mai in una chat.')
+
+
+def switch_off(service, *, say=print, ask=input, run=subprocess.run, which=shutil.which,
+               factory=inbox.InboxClient) -> bool:
+    """Forget every stored chat, unsign the assistants and take the Instagram token out of the service."""
+    base = service.store.base
+    if not inbox.enabled(base):
+        say('Le chat non sono attive.')
+        return False
+    npx = find_npx(which)
+    if not npx:
+        raise ValueError('Serve Node.js (nodejs.org): non lo trovo su questo PC')
+    say('Le chat copiate vengono cancellate, gli assistenti scollegati e il token tolto dal servizio.')
+    say('Le etichette e le note si perdono. Su Instagram non cambia nulla.')
+    if ask(f'Per procedere scrivi {OFF_PHRASE} e premi Invio: ').strip() != OFF_PHRASE:
+        say('Annullato: non è cambiato nulla.')
+        return False
+    try:
+        inbox.client_for(base, factory).wipe()
+    except inbox.InboxError as exc:
+        raise ValueError(f'Il servizio delle chat non risponde, quindi resta attivo: {exc}') from exc
+    paths.prepare_inbox_dir(INBOX_DIR)
+    database, config = _prepare_config(run, npx, service.settings.account, INBOX_DIR, NAME)
+    # Overwritten rather than deleted: with these values nothing can be read and nobody can sign in.
+    blank = {name: 'spento' for name in ('IG_ACCESS_TOKEN', 'INBOX_PASSWORD', 'INBOX_KEY')}
+    _wrangler(run, npx, ['secret', 'bulk', *config], 'la rimozione delle chiavi', INBOX_DIR,
+              input=json.dumps(blank), text=True, encoding='utf-8')
+    inbox.config_path(base).unlink()
+    say(f'Fatto. Il programma «{database}» resta nel tuo Cloudflare, vuoto: puoi eliminarlo dal pannello.')
+    return True
