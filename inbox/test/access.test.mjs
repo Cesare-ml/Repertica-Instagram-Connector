@@ -155,6 +155,10 @@ test('the MCP server lists three tools and answers with the chats, reading Insta
   assert.deepEqual(result.tools.map((t) => [t.name, t.annotations.readOnlyHint]),
     [['instagram_chats', true], ['instagram_chat', true], ['instagram_chat_mark', false]]);
   assert.equal(insta.world.calls.length, 0, 'listing the tools asks Instagram nothing');
+  // The schedule makes the copy; an assistant only ever reads it.
+  await call('/v1/sync', { method: 'POST', body: '{}', headers: { Authorization: `Bearer ${KEY}` } });
+  const before = insta.world.calls.length;
+  assert.ok(before > 0);
 
   const list = await (await rpc(call, tokens.access_token, 'tools/call', { name: 'instagram_chats', arguments: { filter: null } })).json();
   assert.equal(list.result.isError, false);
@@ -163,11 +167,12 @@ test('the MCP server lists three tools and answers with the chats, reading Insta
   assert.ok(insta.world.calls.every((c) => c.method === 'GET'));
   assert.doesNotMatch(list.result.content[0].text, new RegExp(TOKEN));
 
-  const before = insta.world.calls.length;
   const marked = await (await rpc(call, tokens.access_token, 'tools/call',
     { name: 'instagram_chat_mark', arguments: { chat_id: 'a', label: 'quote' } })).json();
   assert.equal(JSON.parse(marked.result.content[0].text).label, 'quote');
-  assert.equal(insta.world.calls.length, before, 'read a moment ago: not read again, and a mark asks Instagram nothing');
+  // Also an hour later, with an old copy, nobody waits for Instagram.
+  await rpc(call, tokens.access_token, 'tools/call', { name: 'instagram_chats', arguments: {} }, NOW + 3500);
+  assert.equal(insta.world.calls.length, before, 'a question and a mark ask Instagram nothing');
 
   const wrong = await (await rpc(call, tokens.access_token, 'tools/call', { name: 'instagram_chat', arguments: { chat_id: 'zz' } })).json();
   assert.equal(wrong.result.isError, true);

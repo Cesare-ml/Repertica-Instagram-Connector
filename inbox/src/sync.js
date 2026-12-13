@@ -6,6 +6,8 @@ import { MetaError, metaReader } from './meta.js';
 
 export const READS_PER_RUN = 20;
 export const PAGES_PER_RUN = 4;
+/** Meta can take seconds for each conversation. Two at a time halves a reading and stays within its two a second. */
+export const READS_AT_ONCE = 2;
 export const RETENTION_DAYS = 90;
 /** Meta's "no such thing": this one conversation cannot be read, the others can. */
 const UNREADABLE_CODE = 100;
@@ -125,6 +127,19 @@ async function save(db, read) {
   ).bind(JSON.stringify(read.map((entry) => entry.chat.id))).run();
 }
 
+async function readOne(meta, chat) {
+  try {
+    const messages = (await meta.readChat(chat.id)).map((item) => ({
+      id: String(item.id), chat_id: chat.id, sent_at: seconds(item.created_time),
+      from_me: meta.isOwn(item.from) ? 1 : 0, ...classify(item),
+    }));
+    return { chat, messages, unreadable: false };
+  } catch (error) {
+    if (!(error instanceof MetaError) || error.code !== UNREADABLE_CODE) throw error;
+    return { chat, messages: [], unreadable: true };
+  }
+}
+
 /** One run. Never throws for a problem on Meta's side: it is written down for the owner and the assistant to see. */
 export async function syncChats(env, options = {}) {
   const db = env.DB;
@@ -137,17 +152,12 @@ export async function syncChats(env, options = {}) {
   let problem = null;
   try {
     picked = await pick(db, meta, before);
-    for (const chat of picked.queue) {
-      try {
-        const messages = (await meta.readChat(chat.id)).map((item) => ({
-          id: String(item.id), chat_id: chat.id, sent_at: seconds(item.created_time),
-          from_me: meta.isOwn(item.from) ? 1 : 0, ...classify(item),
-        }));
-        read.push({ chat, messages, unreadable: false });
-      } catch (error) {
-        if (!(error instanceof MetaError) || error.code !== UNREADABLE_CODE) throw error;
-        read.push({ chat, messages: [], unreadable: true });
-      }
+    for (let at = 0; at < picked.queue.length; at += READS_AT_ONCE) {
+      const results = await Promise.allSettled(picked.queue.slice(at, at + READS_AT_ONCE).map((chat) => readOne(meta, chat)));
+      // What was read is kept even when its neighbour failed.
+      read.push(...results.filter((result) => result.status === 'fulfilled').map((result) => result.value));
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed) throw failed.reason;
     }
   } catch (error) {
     if (!(error instanceof MetaError)) throw error;
