@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { MetaError, metaReader } from '../src/meta.js';
 import { classify } from '../src/classify.js';
 import { getChat, listChats, markChat } from '../src/store.js';
 import { readState, syncChats, writeState } from '../src/sync.js';
@@ -51,6 +52,23 @@ test('the first run copies the chats, without media links and without ever writi
   const b = await getChat(env, 'b', NOW);
   assert.equal(b.waiting, false);
   assert.equal(b.reply_window_until, null);
+});
+
+test('Workers use manual redirects for both channels and never forward credentials or retry a redirected send', async () => {
+  const env = environment(undefined, { FB_PAGE_ID: '123', FB_PAGE_TOKEN: 'example-page-token' });
+  for (const messenger of [false, true]) {
+    const calls = [];
+    const fetcher = async (_url, init) => {
+      calls.push([init.method, init.redirect]);
+      return Response.redirect('https://other.invalid/', 307);
+    };
+    const meta = metaReader(env, { fetcher }, messenger);
+    const rejected = (error) => error instanceof MetaError && error.status === 307 && error.network
+      && !error.message.includes('other.invalid');
+    await assert.rejects(meta.listChats(), rejected);
+    await assert.rejects(meta.sendText('1234', 'example'), rejected);
+    assert.deepEqual(calls, [['GET', 'manual'], ['POST', 'manual']]);
+  }
 });
 
 test('a later run reads only what changed', async () => {

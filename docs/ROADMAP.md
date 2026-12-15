@@ -1,6 +1,6 @@
 # Storia e prossimi passi
 
-## Che cosa c'è (0.18.0)
+## Che cosa c'è (0.18.1)
 
 - Instagram e Messenger della Pagina Facebook insieme, con istruzioni per ChatGPT, bozze salvate nel cloud e approvazione in app.
 - Storie (foto o video) e «Elimina post».

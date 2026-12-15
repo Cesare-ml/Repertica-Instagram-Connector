@@ -41,13 +41,18 @@ export function metaReader(env, { fetcher = fetch } = {}, messenger = false) {
     let value;
     try {
       response = await fetcher(url, {
-        method, redirect: 'error',
+        // Workers only supports manual or follow. Never forward the bearer token to a redirect.
+        method, redirect: 'manual',
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(30_000),
       });
+      if (response.status >= 300 && response.status < 400) {
+        throw new MetaError('Reindirizzamento inatteso da Meta.', { status: response.status, network: true });
+      }
       value = await response.json();
     } catch (error) {
+      if (error instanceof MetaError) throw error;
       throw new MetaError(`Connessione a Meta non riuscita: ${error?.name || 'errore di rete'}`, { network: true });
     }
     const problem = value && typeof value === 'object' ? value.error : null;
