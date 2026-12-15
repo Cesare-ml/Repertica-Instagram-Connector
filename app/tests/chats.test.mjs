@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAT_FILTERS, messageText, previewLine, shortWhen, userName, waitingText } from '../src/app/chats.ts';
+import { CHAT_FILTERS, TASK_PROMPT, byteCount, canSend, canWrite, messageText, previewLine, shortWhen, userName, waitingText } from '../src/app/chats.ts';
 
 const message = (kind, text = '', from = 'them') => ({ at: '2026-12-13 10:00', from, kind, text });
 const chat = (messages, extra = {}) => ({ user: 'giulia', unreadable: false, messages, ...extra });
@@ -36,5 +36,23 @@ test('how long someone has been waiting, and when a message arrived', () => {
 });
 
 test('every list has its filter', () => {
-  assert.deepEqual(CHAT_FILTERS.map(f => f[0]), ['to_reply', 'reactions', 'clients', 'all', 'ignored']);
+  assert.deepEqual(CHAT_FILTERS.map(f => f[0]), ['to_reply', 'drafts', 'reactions', 'clients', 'all', 'ignored']);
+});
+
+test('Messenger uses the Page contact name and only the exact pending text can be approved', () => {
+  const c = chat([], { channel: 'messenger', user: 'Ada Demo', waiting: true, reply_window_until: '2027-01-01 10:00',
+    last_message_id: 'm', draft: { status: 'pending', text: 'Sì', message_id: 'm', stale: false } });
+  assert.equal(userName(c), 'Ada Demo');
+  assert.match(messageText(message('other'), c.channel), /Messenger/);
+  assert.equal(byteCount('Sì'), 3);
+  assert.ok(canSend(c, 'Sì'));
+  assert.ok(!canSend(c, 'Si'));
+  for (const change of [{ label: 'ignore' }, { waiting: false }, { unreadable: true }, { reply_window_until: null }]) {
+    assert.ok(!canWrite({ ...c, ...change }));
+  }
+  for (const change of [{ stale: true }, { status: 'unknown' }, { status: 'sending' }, { message_id: 'other' }]) {
+    assert.ok(!canSend({ ...c, draft: { ...c.draft, ...change } }, 'Sì'));
+  }
+  assert.ok(TASK_PROMPT.indexOf('instagram_reply_settings') < TASK_PROMPT.indexOf('instagram_save_reply_draft'));
+  assert.match(TASK_PROMPT, /Non inviare/);
 });

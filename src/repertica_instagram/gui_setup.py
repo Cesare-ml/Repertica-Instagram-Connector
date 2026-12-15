@@ -220,7 +220,7 @@ class SetupMixin:
             if 'input' not in options:
                 options['stdin'] = subprocess.DEVNULL
             result = self.system_run(command, timeout=900, **options)
-            if result.returncode != 0:
+            if result.returncode != 0 and 'input' not in options:
                 for line in ((result.stdout or '') + '\n' + (result.stderr or '')).strip().splitlines()[-12:]:
                     job.say(line)
             return result

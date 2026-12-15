@@ -1,11 +1,12 @@
-// Cloudflare Worker: every five minutes it copies the Instagram chats into its database, and serves them to
+// Cloudflare Worker: every five minutes it copies Instagram and optional Page chats, and serves them to
 //  - the owner's computer (/v1/..., with the key only that computer has), and
 //  - the AI assistants the owner signed in (/mcp, OAuth).
-// On its own it only reads Instagram. A reply goes out only when an assistant is asked to send one, and only if the
-// owner switched sending on and accepted it for that assistant.
+// The schedule never sends. Only the owner's private API can approve a saved reply.
+import { changeSettings, discardDraft, saveDraft, settings } from './drafts.js';
 import { answer } from './mcp.js';
-import { metaReader } from './meta.js';
+import { messengerPage, metaReader } from './meta.js';
 import * as oauth from './oauth.js';
+import { sendReply } from './send.js';
 import { getChat, listChats, markChat, status } from './store.js';
 import { syncChats, writeState } from './sync.js';
 
@@ -23,17 +24,22 @@ async function ownerAllowed(request, env) {
 }
 
 async function owner(request, env, pathname, options, now) {
-  const overview = async () => ({ protocol: PROTOCOL, assistants: await oauth.connected(env, now), ...await status(env, now) });
+  const overview = async () => ({ protocol: PROTOCOL, assistants: await oauth.connected(env, now),
+    review_only: (await settings(env)).review_only, ...await status(env, now) });
   if (request.method === 'GET' && pathname === '/v1/status') return json(await overview());
   if (request.method === 'GET' && pathname === '/v1/check') {
     const who = await metaReader(env, options).checkIdentity();
-    return json({ protocol: PROTOCOL, account: who.username });
+    return json({ protocol: PROTOCOL, account: who.username, messenger_page: messengerPage(env) });
   }
   if (request.method !== 'POST') return json({ error: 'non trovato' }, 404);
   const text = await request.text();
   if (text.length > MAX_BODY) return json({ error: 'richiesta troppo grande' }, 413);
   const body = JSON.parse(text || '{}');
-  if (pathname === '/v1/chats') return json({ protocol: PROTOCOL, ...await listChats(env, body, now) });
+  if (pathname === '/v1/chats') return json({ protocol: PROTOCOL, ...await listChats(env, body, now), settings: await settings(env) });
+  if (pathname === '/v1/reply-settings') return json({ protocol: PROTOCOL, settings: await changeSettings(env, body) });
+  if (pathname === '/v1/draft') return json({ protocol: PROTOCOL, ...await saveDraft(env, body, now, true) });
+  if (pathname === '/v1/discard') return json({ protocol: PROTOCOL, ...await discardDraft(env, body, now) });
+  if (pathname === '/v1/send-draft') return json({ protocol: PROTOCOL, ...await sendReply(env, body, now, options, true) });
   if (pathname === '/v1/chat') return json({ protocol: PROTOCOL, chat: await getChat(env, body.id, now) });
   if (pathname === '/v1/mark') return json({ protocol: PROTOCOL, chat: await markChat(env, body.id, body, now) });
   if (pathname === '/v1/sync') {
@@ -44,6 +50,15 @@ async function owner(request, env, pathname, options, now) {
     await oauth.revokeAll(env);
     return json(await overview());
   }
+  if (pathname === '/v1/clear-messenger') {
+    if (messengerPage(env)) throw new Error('Scollega prima la Pagina Facebook.');
+    for (const table of ['messages', 'reply_drafts', 'sends']) {
+      await env.DB.prepare(`DELETE FROM ${table} WHERE chat_id GLOB 'fb:*'`).run();
+    }
+    await env.DB.prepare("DELETE FROM chats WHERE id GLOB 'fb:*'").run();
+    await env.DB.prepare("DELETE FROM state WHERE key GLOB 'sync:fb:*'").run();
+    return json({ protocol: PROTOCOL, cleared: true });
+  }
   if (pathname === '/v1/start') {
     await writeState(env.DB, 'stopped', false);
     return json(await overview());
@@ -52,8 +67,8 @@ async function owner(request, env, pathname, options, now) {
     // Before switching off: no more reading, and nothing of the chats stays behind.
     await writeState(env.DB, 'stopped', true);
     await oauth.revokeAll(env);
-    for (const table of ['messages', 'chats', 'sends']) await env.DB.prepare(`DELETE FROM ${table}`).run();
-    await env.DB.prepare("DELETE FROM state WHERE key='sync'").run();
+    for (const table of ['messages', 'chats', 'sends', 'reply_drafts', 'reply_settings']) await env.DB.prepare(`DELETE FROM ${table}`).run();
+    await env.DB.prepare("DELETE FROM state WHERE key='sync' OR key GLOB 'sync:fb:*'").run();
     return json({ protocol: PROTOCOL, wiped: true });
   }
   return json({ error: 'non trovato' }, 404);
@@ -81,7 +96,7 @@ async function assistant(request, env, url, options, now) {
   }
   // An assistant is answered from the copy, never made to wait for a reading of Instagram: it can take more than a
   // minute, longer than an assistant waits. The five-minute schedule keeps the copy fresh. Sending reads one chat only.
-  const reply = await answer(env, message, now, { ...options, send: who.send });
+  const reply = await answer(env, message, now, { ...options, send: who.send && !(await settings(env)).review_only });
   return reply ? json(reply) : new Response(null, { status: 202 });
 }
 

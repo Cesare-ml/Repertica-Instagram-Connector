@@ -3,6 +3,7 @@
 Needs Node 22 (for the Worker's own test server); skipped without it. No network beyond this computer.
 """
 import json
+import io
 import shutil
 import subprocess
 import tempfile
@@ -63,6 +64,7 @@ class Chats(unittest.TestCase):
         return inbox.InboxClient(url, key, opener=opener)
 
     def wrangler(self, command, **options):
+        self.assertEqual(command[2], 'wrangler@4.165.0')
         self.assertNotIn('FAKE_TOKEN', ' '.join(command))
         if command[3:5] == ['d1', 'list']:
             return SimpleNamespace(returncode=0, stdout=json.dumps(
@@ -169,6 +171,66 @@ class Chats(unittest.TestCase):
         reply = self.bridge().handle({'id': 1, 'method': 'inbox_chat', 'params': {'chat_id': 'quote'}})
         self.assertEqual(reply['error']['kind'], 'user')
 
+    def test_owner_reviews_a_saved_draft_from_the_screen(self):
+        self.switch_on()
+        bridge = self.bridge()
+        cfg = self.call(bridge, 'inbox_reply_settings', revision='', instructions='Scrivi in italiano', review_only=True)
+        screen = self.call(bridge, 'inbox', channel='instagram')
+        self.assertEqual(screen['settings'], cfg)
+        self.assertEqual(self.call(bridge, 'inbox', channel='messenger')['total'], 0)
+        chat = self.call(bridge, 'inbox_chat', chat_id='quote')['chat']
+        data = dict(chat_id='quote', last_message_id=chat['last_message_id'], revision=cfg['revision'],
+                    draft_id='', text='Ti rispondo presto.')
+        saved = self.call(bridge, 'inbox_draft', **data)
+        self.assertFalse(saved['sent'])
+        draft = self.call(bridge, 'inbox', filter_name='drafts')['chats'][0]['draft']
+        self.assertEqual(draft['text'], data['text'])
+        self.call(bridge, 'inbox_discard', chat_id='quote', draft_id=draft['id'])
+        self.assertEqual(self.call(bridge, 'inbox', filter_name='drafts')['total'], 0)
+
+    def test_page_credentials_are_checked_by_reading_only_and_never_appear_in_errors(self):
+        seen = []
+        token = 'page-fake-token-for-test'
+
+        def opener(request, timeout):
+            self.assertEqual(request.get_method(), 'GET')
+            self.assertEqual(request.get_header('Authorization'), 'Bearer ' + token)
+            self.assertNotIn(token, request.full_url)
+            seen.append(request.full_url)
+            return io.BytesIO(b'{"id":"712","name":"Demo"}' if '/me?' in request.full_url else b'{"data":[]}')
+
+        checked = inbox_setup.page_secrets({'page_id': '712', 'token': token}, 'v27.0', opener)
+        self.assertEqual(checked['FB_PAGE_NAME'], 'Demo')
+        self.assertIn('712/conversations?platform=messenger', seen[-1])
+        with self.assertRaisesRegex(ValueError, 'altra Pagina'):
+            inbox_setup.page_secrets({'page_id': '713', 'token': token}, 'v27.0', opener)
+        with self.assertRaises(ValueError) as fault:
+            inbox_setup.page_secrets({'page_id': '712', 'token': token}, 'v27.0', mock.Mock(side_effect=URLError(token)))
+        self.assertNotIn(token, str(fault.exception))
+        self.assertEqual(inbox_setup.page_secrets({'disconnect': True}, 'v27.0'), inbox_setup.PAGE_OFF)
+
+    def test_connecting_a_page_uses_only_secret_input_and_does_not_store_the_page_token(self):
+        self.switch_on()
+        token = 'page-fake-token-for-test'
+        page = {'FB_PAGE_ID': '712', 'FB_PAGE_NAME': 'Demo', 'FB_PAGE_TOKEN': token}
+        client = mock.Mock()
+        client.status.return_value = {'messenger': None}
+        client.check.return_value = {'account': 'repertica_demo', 'messenger_page': '712'}
+        client.sync.return_value = {'counts': {'all': 1}, 'complete': True}
+        with mock.patch.object(inbox_setup, 'page_secrets', return_value=page):
+            inbox_setup.switch_on(self.service, say=self.said.append, ask=lambda _: 'ATTIVA CHAT', run=self.wrangler,
+                                  which=lambda _: 'npx', factory=lambda *_: client, messenger={'page_id': '712', 'token': token})
+        self.assertEqual(json.loads(self.commands[-1][1])['FB_PAGE_TOKEN'], token)
+        self.assertNotIn(token, repr([cmd for cmd, _ in self.commands]))
+        self.assertNotIn(token, repr(self.said))
+        self.assertNotIn(token, inbox.config_path(self.service.store.base).read_text(encoding='utf-8'))
+        client.status.return_value = {'messenger': {'page_id': '712'}}
+        client.check.return_value['messenger_page'] = None
+        inbox_setup.switch_on(self.service, say=self.said.append, ask=lambda _: 'ATTIVA CHAT', run=self.wrangler,
+                              which=lambda _: 'npx', factory=lambda *_: client, messenger={'disconnect': True})
+        self.assertEqual(json.loads(self.commands[-1][1])['FB_PAGE_TOKEN'], 'spento')
+        client.clear_messenger.assert_called_once()
+
     def test_the_owner_switches_on_and_off_from_the_app(self):
         bridge = self.bridge()
         with mock.patch.object(inbox_setup.secrets, 'token_urlsafe', lambda size: KEY if size == 32 else PASSWORD):
@@ -198,7 +260,8 @@ class Chats(unittest.TestCase):
                                                run=self.wrangler, which=lambda _: 'npx', factory=self.client))
         self.assertFalse(inbox.enabled(self.service.store.base))
         self.assertEqual(json.loads(self.commands[-1][1]),
-                         {'IG_ACCESS_TOKEN': 'spento', 'INBOX_PASSWORD': 'spento', 'INBOX_KEY': 'spento', 'INBOX_SEND': 'spento'})
+                         {'IG_ACCESS_TOKEN': 'spento', 'INBOX_PASSWORD': 'spento', 'INBOX_KEY': 'spento',
+                          'INBOX_SEND': 'spento', **inbox_setup.PAGE_OFF})
 
     def test_switching_off_needs_the_service_to_answer(self):
         self.switch_on()

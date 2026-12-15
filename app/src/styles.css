@@ -111,6 +111,8 @@ button { font: inherit; color: inherit; }
 .modal-back { position: fixed; inset: 0; background: rgba(20, 38, 41, .45); z-index: 70; }
 .modal { position: fixed; z-index: 71; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 92vw); max-height: 88vh; overflow: auto; background: var(--card); border-radius: 14px; padding: 22px 24px; box-shadow: 0 20px 60px rgba(0, 0, 0, .3); display: grid; gap: 12px; }
 .small-modal { width: min(460px, 92vw); }
+.small-modal p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.small-modal h2 { overflow-wrap: anywhere; }
 .modal label { display: grid; gap: 5px; font-weight: 600; font-size: 13px; }
 .modal .check, .modal .radios label { font-weight: 400; }
 .modal label.check { display: flex; align-items: center; gap: 8px; margin-top: 0; }

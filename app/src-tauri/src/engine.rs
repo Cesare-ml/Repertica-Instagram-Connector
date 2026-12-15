@@ -345,7 +345,7 @@ pub async fn engine_call(
 ) -> Result<Value, EngineError> {
     let seconds = match method.as_str() {
         // Slow work: a long calendar, an installer to download, a video to copy or to upload to the cloud.
-        "import_calendar" | "update_install" | "new_post_prepare" | "new_post_create" | "publish_now" | "approve"
+        "inbox_refresh" | "inbox_send_draft" | "import_calendar" | "update_install" | "new_post_prepare" | "new_post_create" | "publish_now" | "approve"
         | "queue_post" | "plan_set" | "plan_move" | "plan_swap" | "plan_shift" | "backup_now" | "backup_restore" => LONG_SECONDS,
         _ => ANSWER_SECONDS,
     };

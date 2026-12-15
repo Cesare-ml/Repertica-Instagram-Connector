@@ -1,5 +1,4 @@
-// The Instagram calls the chats need. Reading is all GET and never marks anything as read. The one call that writes is
-// sendText: one text to a person who wrote to the account, used only when the owner switched sending on (send.js).
+// Reading is all GET. Never reuse Instagram credentials or ids for a Facebook Page.
 
 export class MetaError extends Error {
   constructor(message, { status = null, code = null, network = false } = {}) {
@@ -14,26 +13,35 @@ export const PAGE_SIZE = 25;
 /** Meta only gives the 20 most recent messages of a conversation. */
 export const MESSAGE_LIMIT = 20;
 const MESSAGE_FIELDS = `messages.limit(${MESSAGE_LIMIT}){id,created_time,from,message,attachments,shares,story,is_unsupported}`;
+const PAGE_FIELDS = `messages.limit(${MESSAGE_LIMIT}){id,created_time,from,message,attachments}`;
 
-export function metaReader(env, { fetcher = fetch } = {}) {
-  const mode = (env.IG_API_MODE || 'instagram').toLowerCase();
-  const host = mode === 'unified' ? 'graph.facebook.com' : 'graph.instagram.com';
+export const messengerPage = (env) => /^\d{1,32}$/.test(env.FB_PAGE_ID || '') && env.FB_PAGE_TOKEN && env.FB_PAGE_TOKEN !== 'spento'
+  ? String(env.FB_PAGE_ID) : null;
+export const isMessenger = (id) => String(id).startsWith('fb:');
+export const pagePrefix = (env) => messengerPage(env) ? `fb:${messengerPage(env)}:` : null;
+export const visible = (env, id) => !isMessenger(id) || Boolean(pagePrefix(env) && String(id).startsWith(pagePrefix(env)));
+
+export function metaReader(env, { fetcher = fetch } = {}, messenger = false) {
+  const mode = messenger ? 'messenger' : (env.IG_API_MODE || 'instagram').toLowerCase();
+  const host = messenger || mode === 'unified' ? 'graph.facebook.com' : 'graph.instagram.com';
   const version = env.IG_GRAPH_VERSION || 'v27.0';
-  const token = env.IG_ACCESS_TOKEN || '';
-  const account = String(env.IG_USER_ID || '');
-  const expected = String(env.IG_EXPECTED_USERNAME || '').replace(/^@/, '').toLowerCase();
+  const token = (messenger ? env.FB_PAGE_TOKEN : env.IG_ACCESS_TOKEN) || '';
+  const account = messenger ? messengerPage(env) : String(env.IG_USER_ID || '');
+  const expected = messenger ? '' : String(env.IG_EXPECTED_USERNAME || '').replace(/^@/, '').toLowerCase();
+  const prefix = messenger ? pagePrefix(env) : '';
+  const messageId = (id) => prefix + String(id);
 
   const clean = (text) => (token ? String(text).split(token).join('[REDACTED]') : String(text));
 
   async function request(method, path, params = {}, body = null) {
-    if (!token || !account) throw new MetaError('Nel cloud mancano IG_ACCESS_TOKEN o IG_USER_ID');
+    if (!token || !account) throw new MetaError(messenger ? 'Messenger non è collegato.' : 'Nel cloud mancano IG_ACCESS_TOKEN o IG_USER_ID');
     const query = new URLSearchParams(params).toString();
     const url = `https://${host}/${version}/${path}${query ? `?${query}` : ''}`;
     let response;
     let value;
     try {
       response = await fetcher(url, {
-        method,
+        method, redirect: 'error',
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(30_000),
@@ -55,6 +63,11 @@ export function metaReader(env, { fetcher = fetch } = {}) {
 
   /** Refuses to go on unless the token gives access to the very account the owner connected. */
   async function checkIdentity() {
+    if (messenger) {
+      const page = await get('me', { fields: 'id,name' });
+      if (String(page.id) !== account) throw new MetaError('Il token appartiene a un’altra Pagina Facebook.');
+      return { id: account, username: page.name || '' };
+    }
     let id;
     let username;
     if (mode === 'unified') {
@@ -81,27 +94,32 @@ export function metaReader(env, { fetcher = fetch } = {}) {
 
   /** One page of conversations, newest first. `after` is the cursor of the previous page. */
   async function listChats(after = null) {
-    const response = await get(mode === 'unified' ? `${account}/conversations` : 'me/conversations', {
-      platform: 'instagram', fields: 'updated_time,participants', limit: String(PAGE_SIZE), ...(after ? { after } : {}),
+    const response = await get(messenger || mode === 'unified' ? `${account}/conversations` : 'me/conversations', {
+      platform: messenger ? 'messenger' : 'instagram', fields: 'updated_time,participants',
+      limit: String(PAGE_SIZE), ...(after ? { after } : {}),
     });
     const chats = (response.data || []).filter((item) => item?.id).map((item) => {
       const other = (item.participants?.data || []).find((person) => !isOwn(person));
-      return { id: String(item.id), updated_time: String(item.updated_time || ''), peer: String(other?.username || '') };
+      return { id: prefix + item.id, updated_time: String(item.updated_time || ''),
+        peer: String((messenger ? other?.name : other?.username) || '') };
     });
     return { chats, after: response.paging?.next ? response.paging?.cursors?.after || null : null };
   }
 
   /** The last messages of one conversation, as Meta gives them. */
   async function readChat(chatId) {
-    const response = await get(encodeURIComponent(chatId), { fields: MESSAGE_FIELDS });
-    return (response.messages?.data || []).filter((item) => item?.id);
+    if (!visible(env, chatId) || isMessenger(chatId) !== messenger) throw new MetaError('Conversazione non disponibile.');
+    const response = await get(encodeURIComponent(chatId.slice(prefix.length)), { fields: messenger ? PAGE_FIELDS : MESSAGE_FIELDS });
+    return (response.messages?.data || []).filter((item) => item?.id).map((item) => ({ ...item, id: messageId(item.id) }));
   }
 
   /** One text message. `recipient` is the id that person's own messages carry. */
   async function sendText(recipient, text) {
+    if (messenger) return request('POST', `${account}/messages`, {},
+      { messaging_type: 'RESPONSE', recipient: { id: recipient }, message: { text } });
     return request('POST', mode === 'unified' ? `${account}/messages` : 'me/messages', {},
       { recipient: { id: recipient }, message: { text } });
   }
 
-  return { checkIdentity, listChats, readChat, sendText, isOwn };
+  return { checkIdentity, listChats, readChat, sendText, isOwn, messageId };
 }

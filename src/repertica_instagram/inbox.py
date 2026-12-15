@@ -31,13 +31,13 @@ class InboxClient:
         self.opener = opener or urlopen
 
     def _call(self, path: str, body: dict | None = None) -> dict:
-        data = None if body is None else json.dumps(body).encode('utf-8')
+        data = None if body is None else json.dumps(body, ensure_ascii=False).encode('utf-8')
         request = Request(self.url + path, data=data, method='GET' if data is None else 'POST', headers={
             'Authorization': f'Bearer {self.key}', 'Content-Type': 'application/json', 'Accept': 'application/json',
             'User-Agent': f'repertica-instagram/{__version__}',
         })
         try:
-            with self.opener(request, timeout=90) as response:          # a reading of the chats takes a while
+            with self.opener(request, timeout=120) as response:
                 answer = json.loads(response.read(5_000_000).decode('utf-8'))
         except HTTPError as exc:
             try:
@@ -57,8 +57,31 @@ class InboxClient:
     def status(self) -> dict:
         return self._call('/v1/status')
 
-    def chats(self, filter_name: str = 'to_reply', offset: int = 0, limit: int = 30, each: int = 3) -> dict:
-        return self._call('/v1/chats', {'filter': filter_name, 'offset': offset, 'limit': limit, 'each': each})
+    def chats(self, filter_name: str = 'to_reply', offset: int = 0, limit: int = 30, each: int = 3,
+              channel: str = 'all') -> dict:
+        return self._call('/v1/chats', {'filter': filter_name, 'offset': offset, 'limit': limit, 'each': each,
+                                        'channel': channel})
+
+    def reply_settings(self, instructions: str, revision: str, review_only: bool) -> dict:
+        return self._call('/v1/reply-settings', {'instructions': instructions, 'revision': revision,
+                                                 'review_only': review_only})['settings']
+
+    def draft(self, chat_id: str, last_message_id: str, revision: str, draft_id: str, text: str) -> dict:
+        return self._call('/v1/draft', {'chat_id': chat_id, 'last_message_id': last_message_id,
+                                       'revision': revision, 'draft_id': draft_id, 'text': text})
+
+    def discard(self, chat_id: str, draft_id: str, regenerate: bool) -> dict:
+        return self._call('/v1/discard', {'chat_id': chat_id, 'draft_id': draft_id, 'regenerate': regenerate})
+
+    def send_draft(self, chat_id: str, last_message_id: str, revision: str, draft_id: str, text: str) -> dict:
+        try:
+            return self._call('/v1/send-draft', {'chat_id': chat_id, 'last_message_id': last_message_id,
+                                                 'revision': revision, 'draft_id': draft_id, 'text': text})
+        except InboxError as exc:
+            raise InboxError(f'{exc} Controlla la conversazione nell’app originale prima di riprovare.') from None
+
+    def clear_messenger(self) -> dict:
+        return self._call('/v1/clear-messenger', {})
 
     def chat(self, chat_id: str) -> dict:
         return self._call('/v1/chat', {'id': chat_id})['chat']

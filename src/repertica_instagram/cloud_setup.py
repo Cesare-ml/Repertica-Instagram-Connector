@@ -30,9 +30,9 @@ def find_npx(which=shutil.which, system: str = os.name) -> str | None:
     return which('npx.cmd') if system == 'nt' else which('npx')
 
 
-def _wrangler(run, npx: str, args: list[str], what: str, folder: Path | None = None, **options):
+def _wrangler(run, npx: str, args: list[str], what: str, folder: Path | None = None, *, wrangler=WRANGLER, **options):
     try:
-        result = run([npx, '--yes', WRANGLER, *args], cwd=str(folder or CLOUD_DIR), **options)
+        result = run([npx, '--yes', wrangler, *args], cwd=str(folder or CLOUD_DIR), **options)
     except OSError as exc:
         raise ValueError(f'Non è riuscito: {what}. Windows non ha potuto avviare Node.js ({exc}). '
                          'Nulla è cambiato sul PC.') from exc
@@ -49,8 +49,8 @@ def _cloud_names(account: str, base: str = 'repertica-instagram') -> tuple[str, 
     return f'{base}-{slug}'[:60].rstrip('-'), f'wrangler.{slug}.toml'
 
 
-def _database_id(run, npx: str, name: str, folder: Path | None = None) -> str | None:
-    result = run([npx, '--yes', WRANGLER, 'd1', 'list', '--json'], cwd=str(folder or CLOUD_DIR), capture_output=True,
+def _database_id(run, npx: str, name: str, folder: Path | None = None, *, wrangler=WRANGLER) -> str | None:
+    result = run([npx, '--yes', wrangler, 'd1', 'list', '--json'], cwd=str(folder or CLOUD_DIR), capture_output=True,
                  text=True, encoding='utf-8')
     if result.returncode != 0:
         raise ValueError('Non riesco a leggere i database di Cloudflare. Nulla è cambiato sul PC.')
@@ -63,16 +63,16 @@ def _database_id(run, npx: str, name: str, folder: Path | None = None) -> str | 
 
 
 def _prepare_config(run, npx: str, account: str, folder: Path | None = None,
-                    base: str = 'repertica-instagram') -> tuple[str, list[str]]:
+                    base: str = 'repertica-instagram', *, wrangler=WRANGLER) -> tuple[str, list[str]]:
     """Each account has its own Worker and database, found by name in the owner's Cloudflare, or made the first
     time. Returns (database name, extra wrangler arguments)."""
     folder = folder or CLOUD_DIR
     name, config = _cloud_names(account, base)
     config = config if account else 'wrangler.local.toml'
-    database = _database_id(run, npx, name, folder)
+    database = _database_id(run, npx, name, folder, wrangler=wrangler)
     if not database:
-        _wrangler(run, npx, ['d1', 'create', name], 'la creazione del database per questo account', folder)
-        database = _database_id(run, npx, name, folder)
+        _wrangler(run, npx, ['d1', 'create', name], 'la creazione del database per questo account', folder, wrangler=wrangler)
+        database = _database_id(run, npx, name, folder, wrangler=wrangler)
     if not database or not re.fullmatch(r'[0-9a-f-]{36}', database):
         raise ValueError('Il database per questo account non risulta creato. Nulla è cambiato sul PC.')
     template = (folder / 'wrangler.toml').read_text(encoding='utf-8')
