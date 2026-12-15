@@ -54,7 +54,7 @@ Per toglierla: *Impostazioni → App → Repertica Instagram → Disinstalla*. N
   - Un post che ha già un'automazione attiva o in pausa è segnato nell'elenco («in uso da…»): ne può funzionare una sola per post.
 - **Impostazioni** — dove sta il motore, come lavorano insieme app e attività di Windows, i messaggi del motore se qualcosa non va, «Riavvia il motore».
 
-### Chat (v0.18.0)
+### Chat (v0.18.1)
 
 Premi **Attiva le chat** oppure **Aggiorna il servizio** se le usavi già. Con **Collega Messenger** puoi aggiungere la Pagina Facebook. Scegli il canale, leggi la conversazione e usa le etichette **Cliente**, **Preventivo**, **Ignora** e il promemoria.
 
