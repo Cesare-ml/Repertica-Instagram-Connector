@@ -1,4 +1,5 @@
--- A copy of the account's Instagram chats, read through Meta's official API, plus the owner's own marks on them.
+-- Private Instagram chats and optional Facebook Page conversations. Instagram keeps its original ids.
+-- Messenger chat and message ids are namespaced by Page, including in the sends ledger.
 -- Times are seconds since 1970, UTC.
 CREATE TABLE IF NOT EXISTS chats (
   id          TEXT PRIMARY KEY,           -- Instagram's conversation id
@@ -29,6 +30,26 @@ CREATE INDEX IF NOT EXISTS messages_by_age ON messages(sent_at);
 CREATE TABLE IF NOT EXISTS state (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
+);
+
+-- One review slot per chat. Discarding keeps the message id, so the next run doesn't propose it again.
+CREATE TABLE IF NOT EXISTS reply_drafts (
+  chat_id TEXT PRIMARY KEY,
+  id TEXT NOT NULL UNIQUE,
+  message_id TEXT NOT NULL,
+  revision TEXT NOT NULL,
+  text TEXT NOT NULL,
+  author TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('pending','sending','unknown','discarded','sent'))
+);
+CREATE INDEX IF NOT EXISTS drafts_by_age ON reply_drafts(updated_at);
+
+CREATE TABLE IF NOT EXISTS reply_settings (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  instructions TEXT NOT NULL,
+  revision TEXT NOT NULL,
+  review_only INTEGER NOT NULL DEFAULT 1
 );
 
 -- Replies sent from here: enough to never send one twice and to hold the hourly limit. The text is not kept here.

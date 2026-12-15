@@ -136,15 +136,17 @@ async function checkRequest(env, params, origin) {
   return { client };
 }
 
-function form(env, params, client, message = '') {
+async function form(env, params, client, message = '') {
+  const sends = sendingOn(env) && !(await env.DB.prepare('SELECT review_only FROM reply_settings WHERE id=1').first())?.review_only;
   const host = new URL(params.redirect_uri).host;
   const hidden = FIELDS.filter((name) => params[name] != null)
     .map((name) => `<input type="hidden" name="${name}" value="${escape(params[name])}">`).join('');
   return page(`<h1>Collegare un assistente alle tue chat</h1>
 <p>Stai per dare a <b>${escape(host)}</b>${client.name ? ` (si presenta come «${escape(client.name)}»)` : ''} l'accesso alle chat di
-<b>@${escape(env.IG_EXPECTED_USERNAME || '')}</b>: ${sendingOn(env)
-    ? 'può <b>leggerle</b>, mettere le tue etichette e <b>inviare risposte a tuo nome</b>. Un messaggio inviato non si ritira.'
-    : 'può <b>leggerle</b> e mettere le tue etichette. Non può inviare messaggi.'}</p>
+<b>@${escape(env.IG_EXPECTED_USERNAME || '')}</b> e alla Pagina Messenger che colleghi. Può leggere le istruzioni e preparare
+bozze da controllare nell’app. ${sends
+    ? 'Può <b>leggerle</b>, mettere le tue etichette e <b>inviare risposte a tuo nome</b> su Instagram. Un messaggio inviato non si ritira.'
+    : 'Può <b>leggerle</b> e mettere le tue etichette. Non può inviare messaggi.'}</p>
 <p>Continua solo se hai avviato tu questo collegamento adesso.</p>
 ${message ? `<p class="bad">${escape(message)}</p>` : ''}
 <form method="post" action="/authorize">${hidden}
@@ -172,7 +174,9 @@ export async function authorizeSubmit(env, url, text, now) {
   await env.DB.prepare('INSERT INTO oauth_codes(hash,client_id,redirect_uri,challenge,expires_at) VALUES(?1,?2,?3,?4,?5)')
     .bind(await hash(code), client.id, params.redirect_uri, params.code_challenge, now + CODE_SECONDS).run();
   // The owner just accepted a page that says this assistant may send: remember it for this assistant only.
-  if (sendingOn(env)) await env.DB.prepare('INSERT OR IGNORE INTO oauth_send(client_id) VALUES(?1)').bind(client.id).run();
+  if (sendingOn(env) && !(await env.DB.prepare('SELECT review_only FROM reply_settings WHERE id=1').first())?.review_only) {
+    await env.DB.prepare('INSERT OR IGNORE INTO oauth_send(client_id) VALUES(?1)').bind(client.id).run();
+  }
   const back = new URL(params.redirect_uri);
   back.searchParams.set('code', code);
   if (params.state != null) back.searchParams.set('state', params.state);

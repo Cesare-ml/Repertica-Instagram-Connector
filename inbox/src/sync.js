@@ -2,7 +2,7 @@
 // it reads a few pages of the list, then the messages of the conversations that changed, newest first, and leaves the
 // rest to the next run.
 import { classify } from './classify.js';
-import { MetaError, metaReader } from './meta.js';
+import { MetaError, metaReader, messengerPage } from './meta.js';
 
 export const READS_PER_RUN = 20;
 export const PAGES_PER_RUN = 4;
@@ -45,7 +45,7 @@ async function changed(db, chats) {
  * Which conversations to read now. While the first copy is going on, `after` remembers how far the list has been
  * walked; later only its top is looked at, further down only when a whole page is new.
  */
-async function pick(db, meta, state) {
+async function pick(db, meta, state, budget) {
   const first = await meta.listChats();
   const found = await changed(db, first.chats);
   let complete = state.complete === true;
@@ -59,10 +59,10 @@ async function pick(db, meta, state) {
       fresh = more.length;
       found.push(...more);
     }
-    if (found.length > READS_PER_RUN) complete = false;      // some are left behind: walk the list again
+    if (found.length > budget) complete = false;
   } else {
     after = state.after || first.after;
-    for (let pages = 1; after && pages < PAGES_PER_RUN && found.length < READS_PER_RUN; pages += 1) {
+    for (let pages = 1; after && pages < PAGES_PER_RUN && found.length < budget; pages += 1) {
       let page;
       try {
         page = await meta.listChats(after);
@@ -71,14 +71,14 @@ async function pick(db, meta, state) {
         throw error;
       }
       found.push(...await changed(db, page.chats));
-      if (found.length > READS_PER_RUN) break;               // this page is not finished: come back to it
+      if (found.length > budget) break;                      // this page is not finished: come back to it
       after = page.after;
     }
-    if (!after && found.length <= READS_PER_RUN) complete = true;
+    if (!after && found.length <= budget) complete = true;
   }
   const unique = [...new Map(found.map((chat) => [chat.id, chat])).values()];
   unique.sort((a, b) => seconds(b.updated_time) - seconds(a.updated_time));
-  return { queue: unique.slice(0, READS_PER_RUN), left: Math.max(0, unique.length - READS_PER_RUN), complete, after };
+  return { queue: unique.slice(0, budget), left: Math.max(0, unique.length - budget), complete, after };
 }
 
 export async function save(db, read) {
@@ -144,17 +144,17 @@ async function readOne(meta, chat) {
 }
 
 /** One run. Never throws for a problem on Meta's side: it is written down for the owner and the assistant to see. */
-export async function syncChats(env, options = {}) {
+async function syncChannel(env, options, now, messenger, budget) {
   const db = env.DB;
-  const now = (options.now || (() => Math.floor(Date.now() / 1000)))();
-  if (await readState(db, 'stopped', false)) return { stopped: true };
-  const meta = metaReader(env, options);
-  const before = await readState(db, 'sync', {});
+  const key = messenger ? `sync:fb:${messengerPage(env)}` : 'sync';
+  const meta = metaReader(env, options, messenger);
+  const before = await readState(db, key, {});
   const read = [];
   let picked = null;
   let problem = null;
   try {
-    picked = await pick(db, meta, before);
+    if (messenger) await meta.checkIdentity();
+    picked = await pick(db, meta, before, budget);
     for (let at = 0; at < picked.queue.length; at += READS_AT_ONCE) {
       const results = await Promise.allSettled(picked.queue.slice(at, at + READS_AT_ONCE).map((chat) => readOne(meta, chat)));
       // What was read is kept even when its neighbour failed.
@@ -166,10 +166,8 @@ export async function syncChats(env, options = {}) {
     if (!(error instanceof MetaError)) throw error;
     problem = error.message.slice(0, 300);      // token refused, too many requests, no network: try again later
   }
+  if (await readState(db, 'stopped', false)) return { stopped: true };
   await save(db, read);
-  // Older messages are forgotten, also when nothing new has arrived.
-  await db.prepare('DELETE FROM messages WHERE sent_at<?1').bind(now - RETENTION_DAYS * 86400).run();
-  await db.prepare('DELETE FROM sends WHERE at<?1').bind(now - RETENTION_DAYS * 86400).run();
   const done = !problem && picked;
   const state = {
     at: done ? now : before.at ?? null,
@@ -179,6 +177,20 @@ export async function syncChats(env, options = {}) {
     after: done ? picked.after : before.after ?? null,
     pending: done ? picked.left : null,
   };
-  await writeState(db, 'sync', state);
+  await writeState(db, key, state);
   return { read: read.length, error: problem, pending: state.pending, complete: state.complete };
+}
+
+export async function syncChats(env, options = {}) {
+  const now = (options.now || (() => Math.floor(Date.now() / 1000)))();
+  if (await readState(env.DB, 'stopped', false)) return { stopped: true };
+  const page = messengerPage(env);
+  const budget = page ? READS_PER_RUN / 2 : READS_PER_RUN;
+  const instagram = await syncChannel(env, options, now, false, budget);
+  if (page) instagram.messenger = await syncChannel(env, options, now, true, budget);
+  const cutoff = now - RETENTION_DAYS * 86400;
+  await env.DB.prepare('DELETE FROM messages WHERE sent_at<?1').bind(cutoff).run();
+  await env.DB.prepare('DELETE FROM sends WHERE at<?1').bind(cutoff).run();
+  await env.DB.prepare('DELETE FROM reply_drafts WHERE updated_at<?1').bind(cutoff).run();
+  return instagram;
 }

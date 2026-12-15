@@ -9,15 +9,23 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
 import tempfile
 import time
+from functools import partial
 from pathlib import Path
+from urllib.request import Request, urlopen
 
-from . import inbox, paths
-from .cloud_setup import _address, _prepare_config, _wrangler, find_npx
+from . import cloud_setup, inbox, paths
+from .cloud_setup import _address, find_npx
+
+# Reproducible activation, including Node 22.12–22.18 installations.
+CHAT_WRANGLER = 'wrangler@4.165.0'
+_wrangler = partial(cloud_setup._wrangler, wrangler=CHAT_WRANGLER)
+_prepare_config = partial(cloud_setup._prepare_config, wrangler=CHAT_WRANGLER)
 
 INBOX_DIR = paths.inbox_dir()
 NAME = 'repertica-chats'
@@ -25,10 +33,41 @@ ON_PHRASE = 'ATTIVA CHAT'
 OFF_PHRASE = 'SPEGNI CHAT'
 SEND_PHRASE = 'ATTIVA INVIO'
 SEND_OFF_PHRASE = 'SPEGNI INVIO'
+PAGE_OFF = {'FB_PAGE_ID': 'spento', 'FB_PAGE_NAME': 'spento', 'FB_PAGE_TOKEN': 'spento'}
+
+
+def page_secrets(messenger: dict, version: str, opener=urlopen) -> dict:
+    """Validate the Page and its Conversations permission before changing any Cloudflare secret."""
+    if messenger.get('disconnect') is True:
+        return PAGE_OFF.copy()
+    page_id = str(messenger.get('page_id') or '').strip()
+    token = str(messenger.get('token') or '').strip()
+    if not re.fullmatch(r'[0-9]{1,32}', page_id) or not re.fullmatch(r'[!-~]{16,4096}', token):
+        raise ValueError('Controlla l’ID numerico e il token della Pagina Facebook.')
+
+    def get(path: str) -> dict:
+        request = Request(f'https://graph.facebook.com/{version}/{path}')
+        request.add_unredirected_header('Authorization', 'Bearer ' + token)
+        try:
+            with opener(request, timeout=30) as response:
+                data = json.loads(response.read(100_000))
+            if not isinstance(data, dict) or data.get('error'):
+                raise ValueError()
+            return data
+        except (OSError, ValueError):
+            raise ValueError('Messenger non risponde o ha negato l’accesso. Controlla la rete, il token della Pagina '
+                             'e i permessi pages_messaging, pages_manage_metadata e pages_read_engagement.') from None
+
+    page = get('me?fields=id,name')
+    if str(page.get('id')) != page_id:
+        raise ValueError('Il token appartiene a un’altra Pagina. Controlla l’ID.')
+    if not isinstance(get(f'{page_id}/conversations?platform=messenger&fields=id&limit=1').get('data'), list):
+        raise ValueError('Non riesco a leggere le chat della Pagina Facebook.')
+    return {'FB_PAGE_ID': page_id, 'FB_PAGE_TOKEN': token, 'FB_PAGE_NAME': str(page.get('name') or '')[:160]}
 
 
 def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.sleep, which=shutil.which,
-              factory=inbox.InboxClient, new_secret=None) -> bool:
+              factory=inbox.InboxClient, new_secret=None, messenger: dict | None = None) -> bool:
     new_secret = new_secret or secrets.token_urlsafe
     settings = service.settings
     if not (settings.meta_ready() and settings.expected_username):
@@ -54,6 +93,14 @@ def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.s
     base = service.store.base
     previous = inbox.read_config(base) if inbox.enabled(base) else None
     send = _choose_sending(bool(previous and previous['send']), say, ask)
+    page = {}
+    if messenger is not None:
+        if not previous:
+            raise ValueError('Attiva prima le chat.')
+        current = factory(previous['url'], previous['key']).status().get('messenger') or {}
+        page = page_secrets(messenger, settings.graph_version)
+        if current and page != PAGE_OFF and current.get('page_id') != page['FB_PAGE_ID']:
+            raise ValueError('Scollega la Pagina attuale prima di collegarne un’altra.')
 
     paths.prepare_inbox_dir(INBOX_DIR)
     _wrangler(run, npx, ['login'], 'l\'accesso a Cloudflare', INBOX_DIR)
@@ -67,6 +114,8 @@ def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.s
         url = _address(output)
     if not url:
         url = ask('Incolla qui l\'indirizzo che finisce con .workers.dev mostrato sopra: ').strip()
+    if page and previous['url'].rstrip('/') != url.rstrip('/'):
+        raise ValueError('Il servizio è diverso da quello collegato. Verifica l’account Cloudflare.')
 
     # Switching on again (an update, a new token) keeps the same secrets: connected assistants stay connected.
     key = previous['key'] if previous else new_secret(32)
@@ -76,6 +125,7 @@ def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.s
         'IG_USER_ID': settings.ig_user_id, 'IG_EXPECTED_USERNAME': settings.expected_username,
         'IG_API_MODE': settings.api_mode, 'IG_GRAPH_VERSION': settings.graph_version, 'TIMEZONE': settings.timezone,
         'INBOX_SEND': 'on' if send else 'off',
+        **page,
     }
     _wrangler(run, npx, ['secret', 'bulk', *config], 'il salvataggio delle chiavi', INBOX_DIR,
               input=json.dumps(values), text=True, encoding='utf-8')
@@ -84,7 +134,10 @@ def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.s
     client = factory(url, key)
     for attempt in range(12):
         try:
-            account = client.check()['account']
+            checked = client.check()
+            account = checked['account']
+            if page and checked.get('messenger_page') != (None if page == PAGE_OFF else page['FB_PAGE_ID']):
+                raise inbox.InboxError('La configurazione di Messenger non è ancora aggiornata.')
             break
         except inbox.InboxError as exc:             # a new address takes a little to answer
             if attempt == 11:
@@ -94,8 +147,15 @@ def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.s
         raise ValueError(f'Il servizio vede l\'account @{account} invece di @{settings.expected_username}: non attivo nulla.')
 
     inbox.write_config(base, url, key, password, send)
-    client.start()
-    if send:
+    if page == PAGE_OFF:
+        client.clear_messenger()
+        say('Messenger scollegato. Le copie delle chat della Pagina sono state cancellate.')
+    elif page:
+        say('Pagina Messenger collegata.')
+    active = client.start()
+    if send and active.get('review_only'):
+        say('La modalità Solo bozze blocca l’invio diretto degli assistenti.')
+    elif send:
         say('Invio acceso. Perché un assistente possa usarlo, scollega il connettore e ricollegalo: la pagina che si')
         say('apre deve dire che può inviare risposte.')
     say('Leggo le chat per la prima volta...')
@@ -104,6 +164,8 @@ def switch_on(service, *, say=print, ask=input, run=subprocess.run, sleep=time.s
     except inbox.InboxError as exc:
         say(f'Attivato, ma la prima lettura non è riuscita ({exc}). Riprova da solo entro 5 minuti.')
         return True
+    if (found.get('messenger') or {}).get('error'):
+        say(f'Messenger ha rifiutato la lettura. {found["messenger"]["error"]}')
     if found.get('error'):
         say(f'Attivato, ma Instagram ha rifiutato la lettura: {found["error"]}')
     else:
@@ -155,7 +217,7 @@ def switch_off(service, *, say=print, ask=input, run=subprocess.run, which=shuti
     paths.prepare_inbox_dir(INBOX_DIR)
     database, config = _prepare_config(run, npx, service.settings.account, INBOX_DIR, NAME)
     # Overwritten rather than deleted: with these values nothing can be read and nobody can sign in.
-    blank = {name: 'spento' for name in ('IG_ACCESS_TOKEN', 'INBOX_PASSWORD', 'INBOX_KEY', 'INBOX_SEND')}
+    blank = {name: 'spento' for name in ('IG_ACCESS_TOKEN', 'INBOX_PASSWORD', 'INBOX_KEY', 'INBOX_SEND', *PAGE_OFF)}
     _wrangler(run, npx, ['secret', 'bulk', *config], 'la rimozione delle chiavi', INBOX_DIR,
               input=json.dumps(blank), text=True, encoding='utf-8')
     inbox.config_path(base).unlink()

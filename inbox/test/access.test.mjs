@@ -140,7 +140,7 @@ test('tokens open the chats, expire, renew once, and are stored only as hashes',
   assert.equal((await renew(NOW + 3800)).status, 400);
 });
 
-test('the MCP server lists three tools and answers with the chats, reading Instagram only', async () => {
+test('the MCP server lists draft and chat tools without direct sending', async () => {
   const { insta, call } = world();
   const { tokens } = await signIn(call);
   const start = await (await rpc(call, tokens.access_token, 'initialize', { protocolVersion: '2025-06-18' })).json();
@@ -153,7 +153,8 @@ test('the MCP server lists three tools and answers with the chats, reading Insta
   assert.equal(note.status, 202);
   const { result } = await (await rpc(call, tokens.access_token, 'tools/list')).json();
   assert.deepEqual(result.tools.map((t) => [t.name, t.annotations.readOnlyHint]),
-    [['instagram_chats', true], ['instagram_chat', true], ['instagram_chat_mark', false]]);
+    [['instagram_reply_settings', true], ['instagram_save_reply_draft', false],
+      ['instagram_chats', true], ['instagram_chat', true], ['instagram_chat_mark', false]]);
   assert.equal(insta.world.calls.length, 0, 'listing the tools asks Instagram nothing');
   // The schedule makes the copy; an assistant only ever reads it.
   await call('/v1/sync', { method: 'POST', body: '{}', headers: { Authorization: `Bearer ${KEY}` } });

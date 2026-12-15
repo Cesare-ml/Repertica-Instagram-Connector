@@ -170,7 +170,7 @@ test('the lists: to answer, reactions only, clients, ignored', async () => {
   assert.deepEqual(ids(await listChats(env, { filter: 'ignored' }, NOW)), ['spam']);
   const clients = await listChats(env, { filter: 'clients' }, NOW);
   assert.deepEqual([clients.chats[0].id, clients.chats[0].label, clients.chats[0].note], ['question', 'quote', 'tela 50x70']);
-  assert.deepEqual(clients.counts, { to_reply: 2, reactions: 2, clients: 1, all: 5, ignored: 1 });
+  assert.deepEqual(clients.counts, { to_reply: 2, to_draft: 2, drafts: 0, reactions: 2, clients: 1, all: 5, ignored: 1 });
   assert.equal((await listChats(env, {}, NOW)).chats[0].id, 'question', 'quotes come first');
 
   const handled = await markChat(env, 'question', { handled: true }, NOW);

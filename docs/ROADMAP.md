@@ -1,8 +1,8 @@
 # Storia e prossimi passi
 
-## Che cosa c'è (0.17.0)
+## Che cosa c'è (0.18.0)
 
-- Chat di Instagram nell'app e per un assistente IA, con etichette e promemoria; a computer spento. Invio delle risposte approvate, facoltativo.
+- Instagram e Messenger della Pagina Facebook insieme, con istruzioni per ChatGPT, bozze salvate nel cloud e approvazione in app.
 - Storie (foto o video) e «Elimina post».
 - «Nuovo post» nell'app: foto singole, caroselli e reel, anche dal cloud.
 - Copia di sicurezza giornaliera con ripristino; nome e logo personali sulle slide.
@@ -16,6 +16,8 @@
 - Connettore MCP per assistenti IA, senza strumenti per approvare o attivare.
 
 ## Non ancora verificato
+
+- La lettura di una Pagina Messenger reale, l’invio di una risposta e il salvataggio da un’attività programmata di ChatGPT.
 
 - La versione Mac su un Mac vero.
 - L'installer su un computer pulito.
